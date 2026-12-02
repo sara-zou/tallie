@@ -1,1 +1,28 @@
-console.log('Tallie starting...');
+import { Client, Events, GatewayIntentBits, MessageFlags } from 'discord.js';
+import { commands } from './commands.js';
+
+const byName = new Map(commands.map((c) => [c.data.name, c]));
+
+const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+
+client.once(Events.ClientReady, (c) => {
+  console.log(`Logged in as ${c.user.tag}`);
+});
+
+client.on(Events.InteractionCreate, async (interaction) => {
+  if (!interaction.isChatInputCommand()) return;
+
+  const command = byName.get(interaction.commandName);
+  if (!command) return;
+
+  try {
+    await command.execute(interaction);
+  } catch (error) {
+    console.error(`Error in /${interaction.commandName}:`, error);
+    const reply = { content: 'Something went wrong running that command.', flags: MessageFlags.Ephemeral };
+    if (interaction.replied || interaction.deferred) await interaction.followUp(reply);
+    else await interaction.reply(reply);
+  }
+});
+
+client.login(process.env.DISCORD_TOKEN);
