@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "start": "node --env-file=.env index.js",
-    "deploy-commands": "node --env-file=.env deploy-commands.js"
+    "deploy-commands": "node --env-file=.env deploy-commands.js",
+    "test": "node --test"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",

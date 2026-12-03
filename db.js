@@ -1,0 +1,49 @@
+// Storage. All SQL lives here so SQLite can be swapped for something else later.
+import Database from 'better-sqlite3';
+import { fileURLToPath } from 'node:url';
+
+const DEFAULT_PATH = fileURLToPath(new URL('./tallie.db', import.meta.url));
+
+let db;
+let insertResult;
+
+// Opened on first use, so scripts that only import commands (like deploy-commands) don't create the file.
+function open() {
+  if (db) return;
+  db = new Database(process.env.DATABASE_PATH ?? DEFAULT_PATH);
+  db.pragma('journal_mode = WAL');
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS results (
+      id            INTEGER PRIMARY KEY,
+      user_id       TEXT    NOT NULL,
+      game          TEXT    NOT NULL,
+      puzzle_number INTEGER NOT NULL,
+      solved        INTEGER NOT NULL,
+      score         INTEGER,
+      hard_mode     INTEGER NOT NULL DEFAULT 0,
+      guild_id      TEXT,
+      submitted_at  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+      UNIQUE (user_id, game, puzzle_number)
+    )
+  `);
+  insertResult = db.prepare(`
+    INSERT INTO results (user_id, game, puzzle_number, solved, score, hard_mode, guild_id)
+    VALUES (@userId, @game, @puzzleNumber, @solved, @score, @hardMode, @guildId)
+    ON CONFLICT (user_id, game, puzzle_number) DO NOTHING
+  `);
+}
+
+/** Save a parsed result. Returns 'inserted', or 'duplicate' if this user already recorded that puzzle. */
+export function addResult(result, userId, guildId) {
+  open();
+  const info = insertResult.run({
+    userId,
+    guildId,
+    game: result.game,
+    puzzleNumber: result.puzzleNumber,
+    solved: result.solved ? 1 : 0,
+    score: result.score,
+    hardMode: result.hardMode ? 1 : 0,
+  });
+  return info.changes === 1 ? 'inserted' : 'duplicate';
+}
