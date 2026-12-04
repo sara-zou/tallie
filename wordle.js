@@ -1,7 +1,10 @@
 // Wordle share-text parsing and puzzle-number math. No Discord or database code here.
 
+export const WORDLE_URL = 'https://www.nytimes.com/games/wordle/index.html';
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EPOCH = Date.UTC(2021, 5, 19); // Wordle #0 (verified: #1993 = 2026-12-03)
+const MAX_AHEAD = 1; // players east of UTC can be one puzzle ahead
 
 // g = correct, y = wrong spot, . = not in word. High-contrast mode uses 🟧/🟦.
 const SQUARES = { '🟩': 'g', '🟧': 'g', '🟨': 'y', '🟦': 'y', '⬛': '.', '⬜': '.' };
@@ -12,6 +15,11 @@ const HEADER = /(?:^|\s)Wordle\s+(\d{1,3}(?:[,.]\d{3})+|\d+)\s+([1-6X])\/6(\*)?(
 /** Today's puzzle number, by UTC date. */
 export function currentPuzzleNumber(now = new Date()) {
   return Math.floor((now.getTime() - EPOCH) / DAY_MS);
+}
+
+/** True if the puzzle can't have been released anywhere yet. */
+export function isFuturePuzzle(puzzleNumber, today) {
+  return puzzleNumber > today + MAX_AHEAD;
 }
 
 /**

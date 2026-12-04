@@ -7,11 +7,9 @@ import {
   MessageFlags,
   SlashCommandBuilder,
 } from 'discord.js';
-import { addResult, getResults } from './db.js';
-import { computeStats } from './stats.js';
-import { currentPuzzleNumber, parseWordle } from './wordle.js';
-
-const WORDLE_URL = 'https://www.nytimes.com/games/wordle/index.html';
+import { formatStats, noStatsMessage, submitMessage } from './format.js';
+import { getStats, submitResult } from './service.js';
+import { WORDLE_URL } from './wordle.js';
 
 // Each command: `data` is what Discord registers, `execute` runs when it's used.
 export const commands = [
@@ -53,27 +51,14 @@ export const commands = [
         option.setName('text').setDescription('Paste the share text from the game').setRequired(true),
       ),
     async execute(interaction) {
-      const privately = (content) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
+      const outcome = submitResult(interaction.options.getString('text', true), interaction.user.id, interaction.guildId);
+      const content = submitMessage(outcome, `${interaction.user}`);
 
-      const result = parseWordle(interaction.options.getString('text', true));
-      if (!result) {
-        return privately("I couldn't find a Wordle result in that. Paste the full share text from the game.");
+      if (outcome.status === 'recorded') {
+        await interaction.reply({ content, allowedMentions: { parse: [] } }); // public, shows the name without pinging
+      } else {
+        await interaction.reply({ content, flags: MessageFlags.Ephemeral });
       }
-
-      const label = `Wordle #${result.puzzleNumber.toLocaleString('en-US')}`;
-      if (result.puzzleNumber > currentPuzzleNumber() + 1) {
-        return privately(`${label} isn't out yet.`);
-      }
-
-      if (addResult(result, interaction.user.id, interaction.guildId) === 'duplicate') {
-        return privately(`You've already recorded ${label}.`);
-      }
-
-      const score = `${result.solved ? result.score : 'X'}/6${result.hardMode ? ' (hard mode)' : ''}`;
-      await interaction.reply({
-        content: `${interaction.user} recorded **${label}**: ${score}`,
-        allowedMentions: { parse: [] }, // show the name without pinging
-      });
     },
   },
   {
@@ -87,40 +72,14 @@ export const commands = [
       const member = interaction.options.getMember('user') ?? (user === interaction.user ? interaction.member : null);
       const name = member?.displayName ?? user.displayName;
 
-      const results = getResults(user.id, 'wordle');
-      if (results.length === 0) {
-        const message =
-          user.id === interaction.user.id
-            ? 'No Wordle results yet. Play with /wordle, then /submit.'
-            : `${name} hasn't recorded any Wordle results yet.`;
-        return interaction.reply({ content: message, flags: MessageFlags.Ephemeral });
+      const stats = getStats(user.id);
+      if (!stats) {
+        const self = user.id === interaction.user.id;
+        return interaction.reply({ content: noStatsMessage(self ? null : name), flags: MessageFlags.Ephemeral });
       }
 
-      const s = computeStats(results, currentPuzzleNumber());
-      const wins = (n) => `${n} ${n === 1 ? 'win' : 'wins'} in a row`;
-      const embed = new EmbedBuilder().setTitle(`Wordle stats for ${name}`).setDescription(
-        [
-          `**Played** ${s.played} · **Win rate** ${Math.round(s.winRate * 100)}%`,
-          `**Current streak** ${s.currentStreak} (${wins(s.currentWinStreak)})`,
-          `**Best streak** ${s.maxStreak} (${wins(s.maxWinStreak)})`,
-          '',
-          '**Guess distribution**',
-          distributionBars(s.distribution),
-        ].join('\n'),
-      );
+      const embed = new EmbedBuilder().setTitle(`Wordle stats for ${name}`).setDescription(formatStats(stats));
       await interaction.reply({ embeds: [embed] });
     },
   },
 ];
-
-// Text bars scaled to the most common score, in a code block so they line up.
-function distributionBars(distribution) {
-  const BAR_WIDTH = 12;
-  const max = Math.max(...Object.values(distribution));
-  const lines = ['1', '2', '3', '4', '5', '6', 'X'].map((key) => {
-    const n = distribution[key];
-    const bar = n === 0 ? '▏' : '█'.repeat(Math.max(1, Math.round((n / max) * BAR_WIDTH)));
-    return `${key} ${bar} ${n}`;
-  });
-  return '```\n' + lines.join('\n') + '\n```';
-}
