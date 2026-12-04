@@ -2,11 +2,13 @@ import {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  EmbedBuilder,
   InteractionContextType,
   MessageFlags,
   SlashCommandBuilder,
 } from 'discord.js';
-import { addResult } from './db.js';
+import { addResult, getResults } from './db.js';
+import { computeStats } from './stats.js';
 import { currentPuzzleNumber, parseWordle } from './wordle.js';
 
 const WORDLE_URL = 'https://www.nytimes.com/games/wordle/index.html';
@@ -74,4 +76,51 @@ export const commands = [
       });
     },
   },
+  {
+    data: new SlashCommandBuilder()
+      .setName('stats')
+      .setDescription('Show Wordle stats and streaks')
+      .setContexts(InteractionContextType.Guild)
+      .addUserOption((option) => option.setName('user').setDescription('Whose stats to show (default: you)')),
+    async execute(interaction) {
+      const user = interaction.options.getUser('user') ?? interaction.user;
+      const member = interaction.options.getMember('user') ?? (user === interaction.user ? interaction.member : null);
+      const name = member?.displayName ?? user.displayName;
+
+      const results = getResults(user.id, 'wordle');
+      if (results.length === 0) {
+        const message =
+          user.id === interaction.user.id
+            ? 'No Wordle results yet. Play with /wordle, then /submit.'
+            : `${name} hasn't recorded any Wordle results yet.`;
+        return interaction.reply({ content: message, flags: MessageFlags.Ephemeral });
+      }
+
+      const s = computeStats(results, currentPuzzleNumber());
+      const wins = (n) => `${n} ${n === 1 ? 'win' : 'wins'} in a row`;
+      const embed = new EmbedBuilder().setTitle(`Wordle stats for ${name}`).setDescription(
+        [
+          `**Played** ${s.played} · **Win rate** ${Math.round(s.winRate * 100)}%`,
+          `**Current streak** ${s.currentStreak} (${wins(s.currentWinStreak)})`,
+          `**Best streak** ${s.maxStreak} (${wins(s.maxWinStreak)})`,
+          '',
+          '**Guess distribution**',
+          distributionBars(s.distribution),
+        ].join('\n'),
+      );
+      await interaction.reply({ embeds: [embed] });
+    },
+  },
 ];
+
+// Text bars scaled to the most common score, in a code block so they line up.
+function distributionBars(distribution) {
+  const BAR_WIDTH = 12;
+  const max = Math.max(...Object.values(distribution));
+  const lines = ['1', '2', '3', '4', '5', '6', 'X'].map((key) => {
+    const n = distribution[key];
+    const bar = n === 0 ? '▏' : '█'.repeat(Math.max(1, Math.round((n / max) * BAR_WIDTH)));
+    return `${key} ${bar} ${n}`;
+  });
+  return '```\n' + lines.join('\n') + '\n```';
+}
