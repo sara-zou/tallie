@@ -21,19 +21,19 @@ function open() {
       puzzle_number INTEGER NOT NULL,
       solved        INTEGER NOT NULL,
       score         INTEGER,
-      hard_mode     INTEGER NOT NULL DEFAULT 0,
+      details       TEXT,
       guild_id      TEXT,
       submitted_at  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
       UNIQUE (user_id, game, puzzle_number)
     )
   `);
   insertResult = db.prepare(`
-    INSERT INTO results (user_id, game, puzzle_number, solved, score, hard_mode, guild_id)
-    VALUES (@userId, @game, @puzzleNumber, @solved, @score, @hardMode, @guildId)
+    INSERT INTO results (user_id, game, puzzle_number, solved, score, details, guild_id)
+    VALUES (@userId, @game, @puzzleNumber, @solved, @score, @details, @guildId)
     ON CONFLICT (user_id, game, puzzle_number) DO NOTHING
   `);
   selectResults = db.prepare(`
-    SELECT puzzle_number AS puzzleNumber, solved, score, hard_mode AS hardMode
+    SELECT puzzle_number AS puzzleNumber, solved, score, details
     FROM results
     WHERE user_id = ? AND game = ?
     ORDER BY puzzle_number
@@ -50,7 +50,7 @@ export function addResult(result, userId, guildId) {
     puzzleNumber: result.puzzleNumber,
     solved: result.solved ? 1 : 0,
     score: result.score,
-    hardMode: result.hardMode ? 1 : 0,
+    details: result.details ? JSON.stringify(result.details) : null,
   });
   return info.changes === 1 ? 'inserted' : 'duplicate';
 }
@@ -60,5 +60,5 @@ export function getResults(userId, game) {
   open();
   return selectResults
     .all(userId, game)
-    .map((r) => ({ ...r, solved: r.solved === 1, hardMode: r.hardMode === 1 }));
+    .map((r) => ({ ...r, solved: r.solved === 1, details: r.details ? JSON.parse(r.details) : null }));
 }

@@ -11,9 +11,9 @@ test('formatPuzzle adds thousands separators', () => {
 });
 
 test('formatScore', () => {
-  assert.equal(formatScore({ solved: true, score: 4, hardMode: false }), '4/6');
-  assert.equal(formatScore({ solved: false, score: null, hardMode: false }), 'X/6');
-  assert.equal(formatScore({ solved: true, score: 3, hardMode: true }), '3/6 (hard mode)');
+  assert.equal(formatScore({ solved: true, score: 4, details: { hardMode: false } }), '4/6');
+  assert.equal(formatScore({ solved: false, score: null, details: { hardMode: false } }), 'X/6');
+  assert.equal(formatScore({ solved: true, score: 3, details: { hardMode: true } }), '3/6 (hard mode)');
 });
 
 test('distribution: one row per score, in order, inside a code block', () => {
@@ -50,7 +50,7 @@ test('formatStats wording', () => {
 });
 
 test('submitMessage for each outcome', () => {
-  const result = { puzzleNumber: 1993, solved: true, score: 4, hardMode: false };
+  const result = { puzzleNumber: 1993, solved: true, score: 4, details: { hardMode: false } };
   assert.match(submitMessage({ status: 'unrecognized' }), /couldn't find a Wordle result/);
   assert.equal(submitMessage({ status: 'future', result }), "Wordle #1,993 isn't out yet.");
   assert.equal(submitMessage({ status: 'duplicate', result }), "You've already recorded Wordle #1,993.");

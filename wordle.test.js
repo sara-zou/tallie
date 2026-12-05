@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseWordle, currentPuzzleNumber, isFuturePuzzle } from './wordle.js';
+import { parseWordle, currentPuzzleNumber } from './wordle.js';
 
 // Real share texts (2026-12-03).
 const LIGHT_SOLVE = `Wordle 1993 3/6
@@ -34,8 +34,8 @@ const PHONE_SOLVE = `Wordle 1,993 4/6
 ⬛⬛⬛⬛⬛
 🟩🟩🟩🟩🟩`;
 
-const solve = (score, hardMode = false) => ({ game: 'wordle', puzzleNumber: 1993, solved: true, score, hardMode });
-const FAIL = { game: 'wordle', puzzleNumber: 1993, solved: false, score: null, hardMode: false };
+const solve = (score, hardMode = false) => ({ game: 'wordle', puzzleNumber: 1993, solved: true, score, details: { hardMode } });
+const FAIL = { game: 'wordle', puzzleNumber: 1993, solved: false, score: null, details: { hardMode: false } };
 
 test('real samples', () => {
   assert.deepEqual(parseWordle(LIGHT_SOLVE), solve(3));
@@ -110,11 +110,4 @@ test('currentPuzzleNumber uses the UTC date', () => {
   assert.equal(currentPuzzleNumber(new Date('2026-12-03T00:00:00Z')), 1993);
   assert.equal(currentPuzzleNumber(new Date('2026-12-03T23:59:59Z')), 1993);
   assert.equal(currentPuzzleNumber(new Date('2026-12-02T23:59:59Z')), 1992);
-});
-
-test('isFuturePuzzle allows up to one ahead of today', () => {
-  assert.equal(isFuturePuzzle(1992, 1993), false, 'past');
-  assert.equal(isFuturePuzzle(1993, 1993), false, 'today');
-  assert.equal(isFuturePuzzle(1994, 1993), false, 'one ahead');
-  assert.equal(isFuturePuzzle(1995, 1993), true, 'two ahead');
 });

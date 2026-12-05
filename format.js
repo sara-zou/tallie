@@ -9,8 +9,8 @@ export function formatPuzzle(puzzleNumber) {
 }
 
 /** "4/6", "X/6", or "3/6 (hard mode)" */
-export function formatScore({ solved, score, hardMode }) {
-  return `${solved ? score : 'X'}/6${hardMode ? ' (hard mode)' : ''}`;
+export function formatScore({ solved, score, details }) {
+  return `${solved ? score : 'X'}/6${details?.hardMode ? ' (hard mode)' : ''}`;
 }
 
 /** Reply text for a submitResult outcome. `who` is how to name the user in the public "recorded" message. */
