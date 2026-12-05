@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseConnections, currentPuzzleNumber, connections } from './connections.js';
+import { parseConnections, currentPuzzleNumber, connections } from '../../src/games/connections.js';
 
 // Real share texts (2026-12-01 and 2026-12-05).
 const FAIL_NO_GROUPS = `Connections

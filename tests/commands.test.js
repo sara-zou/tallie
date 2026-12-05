@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { commands } from './commands.js';
-import { GAMES } from './games/registry.js';
+import { commands } from '../src/commands.js';
+import { GAMES } from '../src/games/registry.js';
 
 // Catches what Discord would otherwise reject at `npm run deploy-commands`.
 test('every command builds valid Discord JSON, with a unique name', () => {

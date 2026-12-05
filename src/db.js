@@ -2,7 +2,7 @@
 import Database from 'better-sqlite3';
 import { fileURLToPath } from 'node:url';
 
-const DEFAULT_PATH = fileURLToPath(new URL('./tallie.db', import.meta.url));
+const DEFAULT_PATH = fileURLToPath(new URL('../tallie.db', import.meta.url));
 
 let db;
 let insertResult;

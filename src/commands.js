@@ -13,6 +13,19 @@ import { getStats, submitResult } from './service.js';
 
 const gameNames = GAMES.map((game) => game.name).join(' or ');
 
+const replyPrivate = (interaction, content) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
+// Public messages name users without pinging them.
+const replyPublic = (interaction, content) => interaction.reply({ content, allowedMentions: { parse: [] } });
+
+// Who a command is about: the `user` option if given, otherwise whoever ran it.
+// name is their display name in this server, if they have one.
+function targetUser(interaction) {
+  const user = interaction.options.getUser('user') ?? interaction.user;
+  const self = user.id === interaction.user.id;
+  const member = interaction.options.getMember('user') ?? (self ? interaction.member : null);
+  return { user, self, name: member?.displayName ?? user.displayName };
+}
+
 // A link command for one game, e.g. /wordle. One per game in the registry.
 function linkCommand(game) {
   return {
@@ -32,11 +45,7 @@ export const commands = [
   {
     data: new SlashCommandBuilder().setName('help').setDescription('List what Tallie can do'),
     async execute(interaction) {
-      // Built from this list, so new commands show up here automatically.
-      await interaction.reply({
-        content: helpMessage(commands.map((c) => c.data)),
-        flags: MessageFlags.Ephemeral,
-      });
+      await replyPrivate(interaction, helpMessage(commands.map((c) => c.data))); // built from this list
     },
   },
   {
@@ -57,12 +66,8 @@ export const commands = [
     async execute(interaction) {
       const outcome = submitResult(interaction.options.getString('text', true), interaction.user.id, interaction.guildId);
       const content = submitMessage(outcome, `${interaction.user}`);
-
-      if (outcome.status === 'recorded') {
-        await interaction.reply({ content, allowedMentions: { parse: [] } }); // public, shows the name without pinging
-      } else {
-        await interaction.reply({ content, flags: MessageFlags.Ephemeral });
-      }
+      const reply = outcome.status === 'recorded' ? replyPublic : replyPrivate; // only successes are public
+      await reply(interaction, content);
     },
   },
   {
@@ -78,15 +83,9 @@ export const commands = [
       )
       .addUserOption((option) => option.setName('user').setDescription('Whose stats to show (default: you)')),
     async execute(interaction) {
-      const user = interaction.options.getUser('user') ?? interaction.user;
-      const member = interaction.options.getMember('user') ?? (user === interaction.user ? interaction.member : null);
-      const name = member?.displayName ?? user.displayName;
-
+      const { user, self, name } = targetUser(interaction);
       const { game, stats } = getStats(user.id, interaction.options.getString('game'));
-      if (!stats) {
-        const self = user.id === interaction.user.id;
-        return interaction.reply({ content: noStatsMessage(game, self ? null : name), flags: MessageFlags.Ephemeral });
-      }
+      if (!stats) return replyPrivate(interaction, noStatsMessage(game, self ? null : name));
 
       const embed = new EmbedBuilder().setTitle(`${game.name} stats for ${name}`).setDescription(formatStats(game, stats));
       await interaction.reply({ embeds: [embed] });

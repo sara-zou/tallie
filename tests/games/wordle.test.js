@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseWordle, currentPuzzleNumber, wordle } from './wordle.js';
+import { parseWordle, currentPuzzleNumber, wordle } from '../../src/games/wordle.js';
 
 // Real share texts (2026-12-03).
 const LIGHT_SOLVE = `Wordle 1993 3/6

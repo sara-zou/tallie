@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GAMES, getGame, parseAnyGame } from './registry.js';
+import { GAMES, getGame, parseAnyGame } from '../../src/games/registry.js';
 
 const WORDLE = 'Wordle 1,993 3/6\n\n⬜🟨⬜🟩🟨\n🟨⬜⬜🟩🟩\n🟩🟩🟩🟩🟩';
 const CONNECTIONS = 'Connections\nPuzzle #1273\n🟪🟪🟪🟪\n🟦🟦🟦🟦\n🟩🟩🟩🟩\n🟨🟨🟨🟨';

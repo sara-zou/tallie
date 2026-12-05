@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { computeStats } from './stats.js';
+import { computeStats } from '../src/stats.js';
 
 const TODAY = 1993;
 const KEYS = ['1', '2', '3', '4', '5', '6'];

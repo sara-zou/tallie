@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isFuturePuzzle, parseFirst, parseNumber, puzzleNumberOn } from './puzzle.js';
+import { isFuturePuzzle, parseFirst, parseNumber, puzzleNumberOn } from '../../src/games/puzzle.js';
 
 test('puzzleNumberOn counts UTC days from the epoch', () => {
   const epoch = Date.UTC(2020, 0, 1);

@@ -9,9 +9,9 @@ import {
   noStatsMessage,
   playMessage,
   submitMessage,
-} from './format.js';
-import { connections } from './games/connections.js';
-import { wordle } from './games/wordle.js';
+} from '../src/format.js';
+import { connections } from '../src/games/connections.js';
+import { wordle } from '../src/games/wordle.js';
 
 const WORDLE_KEYS = ['1', '2', '3', '4', '5', '6', 'X'];
 const EMPTY = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, X: 0 };

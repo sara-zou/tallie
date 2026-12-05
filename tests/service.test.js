@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 
 process.env.DATABASE_PATH = ':memory:'; // db.js opens lazily, so this applies before the first query
 
-const { getStats, submitResult } = await import('./service.js');
-const { currentPuzzleNumber } = await import('./games/wordle.js');
-const connections = await import('./games/connections.js');
-const { getResults } = await import('./db.js');
+const { getStats, submitResult } = await import('../src/service.js');
+const { currentPuzzleNumber } = await import('../src/games/wordle.js');
+const connections = await import('../src/games/connections.js');
+const { getResults } = await import('../src/db.js');
 
 const today = currentPuzzleNumber();
 const share = (n) => `Wordle ${n} 1/6\n\n🟩🟩🟩🟩🟩`;
