@@ -2,8 +2,8 @@
 // Callers (slash commands, later auto-detect) decide how to show the outcome. No discord.js here.
 import { addResult, getResults } from './db.js';
 import { computeStats } from './stats.js';
-import { isFuturePuzzle } from './puzzle.js';
-import { currentPuzzleNumber, parseWordle } from './wordle.js';
+import { isFuturePuzzle } from './games/puzzle.js';
+import { currentPuzzleNumber, parseWordle } from './games/wordle.js';
 
 /**
  * Parse share text and record it.

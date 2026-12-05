@@ -9,7 +9,7 @@ import {
 } from 'discord.js';
 import { formatStats, noStatsMessage, submitMessage } from './format.js';
 import { getStats, submitResult } from './service.js';
-import { WORDLE_URL } from './wordle.js';
+import { WORDLE_URL } from './games/wordle.js';
 
 // Each command: `data` is what Discord registers, `execute` runs when it's used.
 export const commands = [
