@@ -53,6 +53,7 @@ function buildResult([, number], rows) {
 export const connections = {
   id: 'connections', // stored in results.game
   name: 'Connections',
+  publisher: 'The New York Times', // for the "not affiliated with" disclaimer
   url: CONNECTIONS_URL,
   parse: parseConnections,
   currentPuzzleNumber,

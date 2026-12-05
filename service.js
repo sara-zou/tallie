@@ -1,8 +1,8 @@
 // One function per thing Tallie does. Combines logic and storage, returns plain outcomes.
 // Callers (slash commands, later auto-detect) decide how to show the outcome. No discord.js here.
-import { addResult, getResults } from './db.js';
+import { addResult, getLatestGame, getResults } from './db.js';
 import { isFuturePuzzle } from './games/puzzle.js';
-import { getGame, parseAnyGame } from './games/registry.js';
+import { GAMES, getGame, parseAnyGame } from './games/registry.js';
 import { computeStats } from './stats.js';
 
 /**
@@ -19,9 +19,13 @@ export function submitResult(text, userId, guildId) {
   return { status: 'recorded', result };
 }
 
-/** A user's stats for one game (by id, e.g. 'wordle'), or null if they haven't recorded any. */
+/**
+ * A user's stats for one game. gameId is optional: without it, uses the game they submitted most recently
+ * (or the first game, if they haven't submitted anything).
+ * Returns { game, stats }, where stats is null if they have no results for that game.
+ */
 export function getStats(userId, gameId) {
-  const game = getGame(gameId);
+  const game = getGame(gameId ?? getLatestGame(userId)) ?? GAMES[0];
   const results = getResults(userId, game.id);
-  return results.length ? computeStats(results, game.currentPuzzleNumber(), game.scoreKeys) : null;
+  return { game, stats: results.length ? computeStats(results, game.currentPuzzleNumber(), game.scoreKeys) : null };
 }

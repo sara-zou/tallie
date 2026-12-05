@@ -29,11 +29,11 @@ test('rejects puzzles more than one ahead, accepts one ahead and the past', () =
 });
 
 test('getStats: null with no results, otherwise stats from recorded results', () => {
-  assert.equal(getStats('nobody', 'wordle'), null);
+  assert.equal(getStats('nobody', 'wordle').stats, null);
 
   submitResult(share(today - 1), 'u4', 'g1');
   submitResult(share(today), 'u4', 'g1');
-  const stats = getStats('u4', 'wordle');
+  const { stats } = getStats('u4', 'wordle');
   assert.equal(stats.played, 2);
   assert.equal(stats.currentStreak, 2);
   assert.equal(stats.distribution[1], 2);
@@ -66,9 +66,30 @@ test('getStats keeps games separate', () => {
   submitResult(share(today), 'c3', 'g1');
   submitResult(perfect(connectionsToday - 1), 'c3', 'g1');
   submitResult(perfect(connectionsToday), 'c3', 'g1');
-  assert.equal(getStats('c3', 'wordle').played, 1);
-  const stats = getStats('c3', 'connections');
+  assert.equal(getStats('c3', 'wordle').stats.played, 1);
+  const { stats } = getStats('c3', 'connections');
   assert.equal(stats.played, 2);
   assert.equal(stats.currentStreak, 2);
   assert.deepEqual(stats.distribution, { 0: 2, 1: 0, 2: 0, 3: 0, X: 0 });
+});
+
+test('getStats without a game uses the one submitted most recently', () => {
+  assert.equal(getStats('d1').game.id, 'wordle', 'no results: first game');
+  assert.equal(getStats('d1').stats, null);
+
+  submitResult(perfect(connectionsToday), 'd1', 'g1');
+  assert.equal(getStats('d1').game.id, 'connections');
+  assert.equal(getStats('d1').stats.played, 1);
+
+  submitResult(share(today), 'd1', 'g1');
+  assert.equal(getStats('d1').game.id, 'wordle');
+  assert.equal(getStats('d1', 'connections').game.id, 'connections', 'an explicit game wins');
+  assert.equal(getStats('d1', null).game.id, 'wordle', 'null (option left empty) means default');
+});
+
+test('getStats with a game they have not played returns that game with no stats', () => {
+  submitResult(share(today), 'd2', 'g1');
+  const { game, stats } = getStats('d2', 'connections');
+  assert.equal(game.id, 'connections');
+  assert.equal(stats, null);
 });

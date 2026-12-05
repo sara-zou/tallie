@@ -8,6 +8,24 @@ export function formatPuzzle(game, puzzleNumber) {
   return `${game.name} #${puzzleNumber.toLocaleString('en-US')}`;
 }
 
+/** "-# Tallie is not affiliated with X." for the given games' publishers. Discord shows -# lines as small print. */
+export function disclaimer(games = GAMES) {
+  const publishers = [...new Set(games.map((game) => game.publisher))];
+  return `-# Tallie is not affiliated with ${publishers.join(' or ')}.`;
+}
+
+/** Reply text for a game's link command. */
+export function playMessage(game) {
+  return `Here's today's ${game.name}. When you're done, paste your result with /submit.\n${disclaimer([game])}`;
+}
+
+/** Reply text for /help. commands: [{ name, description }] */
+export function helpMessage(commands) {
+  const lines = commands.map((c) => `**/${c.name}**: ${c.description}`);
+  const games = GAMES.map((game) => game.name).join(', ');
+  return `Tallie tracks your daily puzzle results. Games: ${games}.\n\n${lines.join('\n')}\n\n${disclaimer()}`;
+}
+
 /** Reply text for a submitResult outcome. `who` is how to name the user in the public "recorded" message. */
 export function submitMessage({ status, result }, who) {
   if (status === 'unrecognized') {

@@ -1,6 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatDistribution, formatPuzzle, formatStats, noStatsMessage, submitMessage } from './format.js';
+import {
+  disclaimer,
+  formatDistribution,
+  formatPuzzle,
+  formatStats,
+  helpMessage,
+  noStatsMessage,
+  playMessage,
+  submitMessage,
+} from './format.js';
 import { connections } from './games/connections.js';
 import { wordle } from './games/wordle.js';
 
@@ -85,4 +94,24 @@ test('noStatsMessage for self and others', () => {
   assert.equal(noStatsMessage(wordle, null), 'No Wordle results yet. Play with /wordle, then /submit.');
   assert.equal(noStatsMessage(wordle, 'alex'), "alex hasn't recorded any Wordle results yet.");
   assert.equal(noStatsMessage(connections, 'alex'), "alex hasn't recorded any Connections results yet.");
+});
+
+test('disclaimer names each publisher once', () => {
+  assert.equal(disclaimer(), '-# Tallie is not affiliated with The New York Times.');
+  assert.equal(disclaimer([{ publisher: 'A' }, { publisher: 'B' }, { publisher: 'A' }]), '-# Tallie is not affiliated with A or B.');
+});
+
+test('playMessage', () => {
+  assert.equal(
+    playMessage(connections),
+    "Here's today's Connections. When you're done, paste your result with /submit.\n" +
+      '-# Tallie is not affiliated with The New York Times.',
+  );
+});
+
+test('helpMessage lists games, commands, and the disclaimer', () => {
+  const text = helpMessage([{ name: 'ping', description: 'Check that Tallie is online' }]);
+  assert.match(text, /^Tallie tracks your daily puzzle results\. Games: Wordle, Connections\./);
+  assert.match(text, /\*\*\/ping\*\*: Check that Tallie is online/);
+  assert.match(text, /-# Tallie is not affiliated with The New York Times\.$/);
 });

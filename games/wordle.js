@@ -46,6 +46,7 @@ function buildResult([, number, scoreText, star], rows) {
 export const wordle = {
   id: 'wordle', // stored in results.game
   name: 'Wordle',
+  publisher: 'The New York Times', // for the "not affiliated with" disclaimer
   url: WORDLE_URL,
   parse: parseWordle,
   currentPuzzleNumber,

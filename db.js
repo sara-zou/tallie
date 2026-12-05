@@ -7,6 +7,7 @@ const DEFAULT_PATH = fileURLToPath(new URL('./tallie.db', import.meta.url));
 let db;
 let insertResult;
 let selectResults;
+let selectLatestGame;
 
 // Opened on first use, so scripts that only import commands (like deploy-commands) don't create the file.
 function open() {
@@ -38,6 +39,12 @@ function open() {
     WHERE user_id = ? AND game = ?
     ORDER BY puzzle_number
   `);
+  selectLatestGame = db.prepare(`
+    SELECT game FROM results
+    WHERE user_id = ?
+    ORDER BY submitted_at DESC, id DESC
+    LIMIT 1
+  `);
 }
 
 /** Save a parsed result. Returns 'inserted', or 'duplicate' if this user already recorded that puzzle. */
@@ -61,4 +68,10 @@ export function getResults(userId, game) {
   return selectResults
     .all(userId, game)
     .map((r) => ({ ...r, solved: r.solved === 1, details: r.details ? JSON.parse(r.details) : null }));
+}
+
+/** The game a user submitted most recently, or null if they haven't submitted anything. */
+export function getLatestGame(userId) {
+  open();
+  return selectLatestGame.get(userId)?.game ?? null;
 }

@@ -23,7 +23,7 @@ test('getGame looks up by id', () => {
 test('every game has what the rest of Tallie relies on', () => {
   const ids = new Set();
   for (const game of GAMES) {
-    for (const key of ['id', 'name', 'url', 'distributionTitle']) assert.equal(typeof game[key], 'string', `${game.id}.${key}`);
+    for (const key of ['id', 'name', 'publisher', 'url', 'distributionTitle']) assert.equal(typeof game[key], 'string', `${game.id}.${key}`);
     for (const key of ['parse', 'currentPuzzleNumber', 'formatScore']) assert.equal(typeof game[key], 'function', `${game.id}.${key}`);
     assert.ok(Array.isArray(game.scoreKeys) && !game.scoreKeys.includes('X'), `${game.id}.scoreKeys`);
     assert.ok(!ids.has(game.id), `duplicate id ${game.id}`);
