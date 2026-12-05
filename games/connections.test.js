@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseConnections, currentPuzzleNumber } from './connections.js';
+import { parseConnections, currentPuzzleNumber, connections } from './connections.js';
 
 // Real share texts (2026-12-01 and 2026-12-05).
 const FAIL_NO_GROUPS = `Connections
@@ -106,4 +106,12 @@ test('currentPuzzleNumber uses the UTC date', () => {
   assert.equal(currentPuzzleNumber(new Date('2026-12-05T00:00:00Z')), 1273);
   assert.equal(currentPuzzleNumber(new Date('2026-12-05T23:59:59Z')), 1273);
   assert.equal(currentPuzzleNumber(new Date('2026-12-04T23:59:59Z')), 1272);
+});
+
+test('formatScore', () => {
+  assert.equal(connections.formatScore(parseConnections(PERFECT)), 'perfect, no mistakes');
+  assert.equal(connections.formatScore({ ...parseConnections(PERFECT), score: 1 }), 'solved with 1 mistake');
+  assert.equal(connections.formatScore(parseConnections(PHONE_SOLVE)), 'solved with 2 mistakes');
+  assert.equal(connections.formatScore(parseConnections(FAIL_TWO_GROUPS)), 'not solved (2/4 groups)');
+  assert.equal(connections.formatScore(parseConnections(FAIL_NO_GROUPS)), 'not solved (0/4 groups)');
 });

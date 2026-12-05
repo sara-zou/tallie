@@ -48,3 +48,20 @@ function buildResult([, number], rows) {
     details: { groupsFound: order.length, order },
   };
 }
+
+/** Everything the rest of Tallie needs to know about Connections. */
+export const connections = {
+  id: 'connections', // stored in results.game
+  name: 'Connections',
+  url: CONNECTIONS_URL,
+  parse: parseConnections,
+  currentPuzzleNumber,
+  scoreKeys: ['0', '1', '2', '3'], // mistakes; a fail is always 'X'
+  distributionTitle: 'Mistakes',
+  /** "perfect, no mistakes", "solved with 2 mistakes", or "not solved (2/4 groups)" */
+  formatScore: ({ solved, score, details }) => {
+    if (!solved) return `not solved (${details.groupsFound}/4 groups)`;
+    if (score === 0) return 'perfect, no mistakes';
+    return `solved with ${score} mistake${score === 1 ? '' : 's'}`;
+  },
+};

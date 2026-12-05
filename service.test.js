@@ -5,6 +5,7 @@ process.env.DATABASE_PATH = ':memory:'; // db.js opens lazily, so this applies b
 
 const { getStats, submitResult } = await import('./service.js');
 const { currentPuzzleNumber } = await import('./games/wordle.js');
+const connections = await import('./games/connections.js');
 const { getResults } = await import('./db.js');
 
 const today = currentPuzzleNumber();
@@ -28,11 +29,11 @@ test('rejects puzzles more than one ahead, accepts one ahead and the past', () =
 });
 
 test('getStats: null with no results, otherwise stats from recorded results', () => {
-  assert.equal(getStats('nobody'), null);
+  assert.equal(getStats('nobody', 'wordle'), null);
 
   submitResult(share(today - 1), 'u4', 'g1');
   submitResult(share(today), 'u4', 'g1');
-  const stats = getStats('u4');
+  const stats = getStats('u4', 'wordle');
   assert.equal(stats.played, 2);
   assert.equal(stats.currentStreak, 2);
   assert.equal(stats.distribution[1], 2);
@@ -43,4 +44,31 @@ test('game-specific details are stored and read back', () => {
   submitResult(share(today - 1), 'u5', 'g1');
   const results = getResults('u5', 'wordle');
   assert.deepEqual(results.map((r) => r.details), [{ hardMode: false }, { hardMode: true }]);
+});
+
+const connectionsToday = connections.currentPuzzleNumber();
+const perfect = (n) => `Connections\nPuzzle #${n}\n🟪🟪🟪🟪\n🟦🟦🟦🟦\n🟩🟩🟩🟩\n🟨🟨🟨🟨`;
+
+test('records Connections, with the same rules as Wordle', () => {
+  const outcome = submitResult(perfect(connectionsToday), 'c1', 'g1');
+  assert.equal(outcome.status, 'recorded');
+  assert.equal(outcome.result.game, 'connections');
+  assert.equal(submitResult(perfect(connectionsToday), 'c1', 'g1').status, 'duplicate');
+  assert.equal(submitResult(perfect(connectionsToday + 2), 'c1', 'g1').status, 'future', 'uses Connections numbering');
+});
+
+test('the same puzzle number in different games is not a duplicate', () => {
+  assert.equal(submitResult(share(1000), 'c2', 'g1').status, 'recorded');
+  assert.equal(submitResult(perfect(1000), 'c2', 'g1').status, 'recorded');
+});
+
+test('getStats keeps games separate', () => {
+  submitResult(share(today), 'c3', 'g1');
+  submitResult(perfect(connectionsToday - 1), 'c3', 'g1');
+  submitResult(perfect(connectionsToday), 'c3', 'g1');
+  assert.equal(getStats('c3', 'wordle').played, 1);
+  const stats = getStats('c3', 'connections');
+  assert.equal(stats.played, 2);
+  assert.equal(stats.currentStreak, 2);
+  assert.deepEqual(stats.distribution, { 0: 2, 1: 0, 2: 0, 3: 0, X: 0 });
 });

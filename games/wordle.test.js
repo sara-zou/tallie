@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseWordle, currentPuzzleNumber } from './wordle.js';
+import { parseWordle, currentPuzzleNumber, wordle } from './wordle.js';
 
 // Real share texts (2026-12-03).
 const LIGHT_SOLVE = `Wordle 1993 3/6
@@ -110,4 +110,10 @@ test('currentPuzzleNumber uses the UTC date', () => {
   assert.equal(currentPuzzleNumber(new Date('2026-12-03T00:00:00Z')), 1993);
   assert.equal(currentPuzzleNumber(new Date('2026-12-03T23:59:59Z')), 1993);
   assert.equal(currentPuzzleNumber(new Date('2026-12-02T23:59:59Z')), 1992);
+});
+
+test('formatScore', () => {
+  assert.equal(wordle.formatScore(solve(4)), '4/6');
+  assert.equal(wordle.formatScore(FAIL), 'X/6');
+  assert.equal(wordle.formatScore(solve(3, true)), '3/6 (hard mode)');
 });

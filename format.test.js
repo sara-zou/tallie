@@ -1,25 +1,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatDistribution, formatPuzzle, formatScore, formatStats, noStatsMessage, submitMessage } from './format.js';
+import { formatDistribution, formatPuzzle, formatStats, noStatsMessage, submitMessage } from './format.js';
+import { connections } from './games/connections.js';
+import { wordle } from './games/wordle.js';
 
+const WORDLE_KEYS = ['1', '2', '3', '4', '5', '6', 'X'];
 const EMPTY = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, X: 0 };
-const bars = (distribution) => formatDistribution({ ...EMPTY, ...distribution }).split('\n').slice(1, -1);
+const bars = (distribution, keys = WORDLE_KEYS) =>
+  formatDistribution({ ...EMPTY, ...distribution }, keys).split('\n').slice(1, -1);
 
-test('formatPuzzle adds thousands separators', () => {
-  assert.equal(formatPuzzle(1993), 'Wordle #1,993');
-  assert.equal(formatPuzzle(42), 'Wordle #42');
+test('formatPuzzle names the game and adds thousands separators', () => {
+  assert.equal(formatPuzzle(wordle, 1993), 'Wordle #1,993');
+  assert.equal(formatPuzzle(wordle, 42), 'Wordle #42');
+  assert.equal(formatPuzzle(connections, 1273), 'Connections #1,273');
 });
 
-test('formatScore', () => {
-  assert.equal(formatScore({ solved: true, score: 4, details: { hardMode: false } }), '4/6');
-  assert.equal(formatScore({ solved: false, score: null, details: { hardMode: false } }), 'X/6');
-  assert.equal(formatScore({ solved: true, score: 3, details: { hardMode: true } }), '3/6 (hard mode)');
-});
-
-test('distribution: one row per score, in order, inside a code block', () => {
-  const text = formatDistribution({ ...EMPTY, 3: 1 });
+test('distribution: one row per key, in order, inside a code block', () => {
+  const text = formatDistribution({ ...EMPTY, 3: 1 }, WORDLE_KEYS);
   assert.ok(text.startsWith('```\n') && text.endsWith('\n```'));
-  assert.deepEqual(bars({ 3: 1 }).map((line) => line[0]), ['1', '2', '3', '4', '5', '6', 'X']);
+  assert.deepEqual(bars({ 3: 1 }).map((line) => line[0]), WORDLE_KEYS);
 });
 
 test('distribution: most common score gets the full bar, zero gets a stub', () => {
@@ -33,31 +32,57 @@ test('distribution: a small nonzero count still shows one block', () => {
   assert.equal(bars({ 4: 100, 6: 1 })[5], '6 █ 1');
 });
 
+test('distribution: uses the keys given, e.g. Connections mistakes', () => {
+  const lines = bars({ 0: 2, 2: 1, X: 1 }, ['0', '1', '2', '3', 'X']);
+  assert.deepEqual(lines.map((line) => line[0]), ['0', '1', '2', '3', 'X']);
+  assert.equal(lines[0], `0 ${'█'.repeat(12)} 2`);
+});
+
+const STATS = {
+  played: 4,
+  winRate: 0.75,
+  currentStreak: 4,
+  currentWinStreak: 1,
+  maxStreak: 4,
+  maxWinStreak: 2,
+};
+
 test('formatStats wording', () => {
-  const text = formatStats({
-    played: 4,
-    winRate: 0.75,
-    currentStreak: 4,
-    currentWinStreak: 1,
-    maxStreak: 4,
-    maxWinStreak: 2,
-    distribution: { ...EMPTY, 3: 2, 4: 1, X: 1 },
-  });
+  const text = formatStats(wordle, { ...STATS, distribution: { ...EMPTY, 3: 2, 4: 1, X: 1 } });
   assert.match(text, /\*\*Played\*\* 4 · \*\*Win rate\*\* 75%/);
   assert.match(text, /\*\*Current streak\*\* 4 \(1 win in a row\)/);
   assert.match(text, /\*\*Best streak\*\* 4 \(2 wins in a row\)/);
-  assert.match(text, /```\n1 ▏ 0/, 'includes the distribution');
+  assert.match(text, /\*\*Guess distribution\*\*\n```\n1 ▏ 0/, 'includes the distribution');
+});
+
+test("formatStats uses the game's distribution title and rows", () => {
+  const text = formatStats(connections, { ...STATS, distribution: { 0: 1, 1: 1, 2: 1, 3: 0, X: 1 } });
+  assert.match(text, /\*\*Mistakes\*\*\n```\n0 /);
+  assert.doesNotMatch(text, /\n6 /);
 });
 
 test('submitMessage for each outcome', () => {
-  const result = { puzzleNumber: 1993, solved: true, score: 4, details: { hardMode: false } };
-  assert.match(submitMessage({ status: 'unrecognized' }), /couldn't find a Wordle result/);
+  const result = { game: 'wordle', puzzleNumber: 1993, solved: true, score: 4, details: { hardMode: false } };
+  assert.equal(
+    submitMessage({ status: 'unrecognized' }),
+    "I couldn't find a Wordle or Connections result in that. Paste the full share text from the game.",
+  );
   assert.equal(submitMessage({ status: 'future', result }), "Wordle #1,993 isn't out yet.");
   assert.equal(submitMessage({ status: 'duplicate', result }), "You've already recorded Wordle #1,993.");
   assert.equal(submitMessage({ status: 'recorded', result }, '@sara'), '@sara recorded **Wordle #1,993**: 4/6');
 });
 
+test("submitMessage uses the game's own score wording", () => {
+  const result = { game: 'connections', puzzleNumber: 1273, solved: true, score: 2, details: { groupsFound: 4 } };
+  assert.equal(
+    submitMessage({ status: 'recorded', result }, '@sara'),
+    '@sara recorded **Connections #1,273**: solved with 2 mistakes',
+  );
+  assert.equal(submitMessage({ status: 'duplicate', result }), "You've already recorded Connections #1,273.");
+});
+
 test('noStatsMessage for self and others', () => {
-  assert.match(noStatsMessage(null), /^No Wordle results yet/);
-  assert.equal(noStatsMessage('alex'), "alex hasn't recorded any Wordle results yet.");
+  assert.equal(noStatsMessage(wordle, null), 'No Wordle results yet. Play with /wordle, then /submit.');
+  assert.equal(noStatsMessage(wordle, 'alex'), "alex hasn't recorded any Wordle results yet.");
+  assert.equal(noStatsMessage(connections, 'alex'), "alex hasn't recorded any Connections results yet.");
 });

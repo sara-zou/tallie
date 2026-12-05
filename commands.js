@@ -8,6 +8,7 @@ import {
   SlashCommandBuilder,
 } from 'discord.js';
 import { formatStats, noStatsMessage, submitMessage } from './format.js';
+import { getGame } from './games/registry.js';
 import { getStats, submitResult } from './service.js';
 import { WORDLE_URL } from './games/wordle.js';
 
@@ -72,13 +73,15 @@ export const commands = [
       const member = interaction.options.getMember('user') ?? (user === interaction.user ? interaction.member : null);
       const name = member?.displayName ?? user.displayName;
 
-      const stats = getStats(user.id);
+      const game = getGame('wordle');
+
+      const stats = getStats(user.id, game.id);
       if (!stats) {
         const self = user.id === interaction.user.id;
-        return interaction.reply({ content: noStatsMessage(self ? null : name), flags: MessageFlags.Ephemeral });
+        return interaction.reply({ content: noStatsMessage(game, self ? null : name), flags: MessageFlags.Ephemeral });
       }
 
-      const embed = new EmbedBuilder().setTitle(`Wordle stats for ${name}`).setDescription(formatStats(stats));
+      const embed = new EmbedBuilder().setTitle(`${game.name} stats for ${name}`).setDescription(formatStats(game, stats));
       await interaction.reply({ embeds: [embed] });
     },
   },

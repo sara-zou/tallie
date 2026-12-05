@@ -41,3 +41,16 @@ function buildResult([, number, scoreText, star], rows) {
     details: { hardMode: Boolean(star) },
   };
 }
+
+/** Everything the rest of Tallie needs to know about Wordle. */
+export const wordle = {
+  id: 'wordle', // stored in results.game
+  name: 'Wordle',
+  url: WORDLE_URL,
+  parse: parseWordle,
+  currentPuzzleNumber,
+  scoreKeys: ['1', '2', '3', '4', '5', '6'], // distribution rows; a fail is always 'X'
+  distributionTitle: 'Guess distribution',
+  /** "4/6", "X/6", or "3/6 (hard mode)" */
+  formatScore: ({ solved, score, details }) => `${solved ? score : 'X'}/6${details?.hardMode ? ' (hard mode)' : ''}`,
+};

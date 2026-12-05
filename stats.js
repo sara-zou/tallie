@@ -7,10 +7,11 @@ const GRACE = 2;
 /**
  * results: [{ puzzleNumber, solved, score }] in any order.
  * today: today's puzzle number (UTC).
+ * scoreKeys: the game's possible scores, e.g. ['1', ..., '6']. Fails are counted under 'X'.
  */
-export function computeStats(results, today) {
+export function computeStats(results, today, scoreKeys) {
   const sorted = [...results].sort((a, b) => a.puzzleNumber - b.puzzleNumber);
-  const distribution = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, X: 0 };
+  const distribution = Object.fromEntries([...scoreKeys, 'X'].map((key) => [key, 0]));
 
   let played = 0;
   let wins = 0;
