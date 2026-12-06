@@ -37,6 +37,8 @@ function open() {
       guild_id TEXT NOT NULL,
       PRIMARY KEY (user_id, guild_id)
     );
+    -- The primary key is ordered by user; leaderboards look users up by server.
+    CREATE INDEX IF NOT EXISTS user_guilds_by_guild ON user_guilds (guild_id, user_id);
 
     -- Fill in from results submitted before user_guilds existed. Adds nothing once they're all in.
     INSERT OR IGNORE INTO user_guilds (user_id, guild_id)
@@ -65,8 +67,8 @@ function open() {
   selectGuildResults = db.prepare(`
     SELECT r.user_id AS userId, r.puzzle_number AS puzzleNumber, r.solved, r.score, r.details
     FROM results r
-    JOIN user_guilds ug ON ug.user_id = r.user_id AND ug.guild_id = ?
-    WHERE r.game = ?
+    JOIN user_guilds ug ON ug.user_id = r.user_id AND ug.guild_id = @guildId
+    WHERE r.game = @game AND (@from IS NULL OR r.puzzle_number BETWEEN @from AND @to)
   `);
 }
 
@@ -105,8 +107,11 @@ export function addUserGuild(userId, guildId) {
   insertUserGuild.run(userId, guildId);
 }
 
-/** Results for one game from everyone who has used Tallie in this server, wherever they submitted them. */
-export function getGuildResults(guildId, game) {
+/**
+ * Results for one game from everyone who has used Tallie in this server, wherever they submitted them.
+ * from/to: an inclusive range of puzzle numbers, or leave both out for every puzzle.
+ */
+export function getGuildResults(guildId, game, from = null, to = null) {
   open();
-  return selectGuildResults.all(guildId, game).map(toResult);
+  return selectGuildResults.all({ guildId, game, from, to }).map(toResult);
 }

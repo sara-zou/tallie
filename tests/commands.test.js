@@ -31,3 +31,9 @@ test('/submit names every game', () => {
   const { description } = commands.find((c) => c.data.name === 'submit').data;
   for (const game of GAMES) assert.match(description, new RegExp(game.name));
 });
+
+test('/leaderboard offers every period, this week first', () => {
+  const json = commands.find((c) => c.data.name === 'leaderboard').data.toJSON();
+  const choices = json.options.find((o) => o.name === 'period').choices.map((c) => c.value);
+  assert.deepEqual(choices, ['this-week', 'last-week', 'all-time']);
+});

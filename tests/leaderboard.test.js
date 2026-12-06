@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rankPlayers, topWithUser } from '../src/leaderboard.js';
+import { getPeriod, PERIODS, rankPlayers, topWithUser } from '../src/leaderboard.js';
 
 const r = (userId, points) => ({ userId, points });
 
@@ -30,4 +30,11 @@ test('topWithUser adds the user only when ranked below the top', () => {
   assert.equal(topWithUser(entries, 'c', 2).top.length, 2);
   assert.equal(topWithUser(entries, 'a', 2).me, null, 'already in the top');
   assert.equal(topWithUser(entries, 'nobody', 2).me, null, 'not on the board');
+});
+
+test('periods: this week is first (the default), all time has no week', () => {
+  assert.equal(PERIODS[0].id, 'this-week');
+  assert.equal(getPeriod('last-week').weeksAgo, 1);
+  assert.equal(getPeriod('all-time').weeksAgo, null);
+  assert.equal(getPeriod('nope'), undefined);
 });

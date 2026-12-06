@@ -7,6 +7,7 @@ const { getLeaderboard, getStats, submitResult } = await import('../src/service.
 const { currentPuzzleNumber } = await import('../src/games/wordle.js');
 const connections = await import('../src/games/connections.js');
 const { getResults } = await import('../src/db.js');
+const { weekPuzzles, weekStart } = await import('../src/games/puzzle.js');
 
 const today = currentPuzzleNumber();
 const share = (n) => `Wordle ${n} 1/6\n\n🟩🟩🟩🟩🟩`;
@@ -103,7 +104,7 @@ test('getLeaderboard: all games combined, or one game, ranked by points', () => 
   submitResult(wordleShare(today, 4), 'L2', 'lb1'); // 4
   submitResult(wordleShare(today - 400, 4), 'L2', 'lb1'); // 4, long ago: all time counts it
 
-  const { game, top, me } = getLeaderboard('lb1', 'L1', null);
+  const { game, top, me } = getLeaderboard('lb1', 'L1', null, 'all-time');
   assert.equal(game, null);
   assert.deepEqual(top, [
     { userId: 'L1', points: 12, played: 2, rank: 1 },
@@ -111,7 +112,7 @@ test('getLeaderboard: all games combined, or one game, ranked by points', () => 
   ]);
   assert.equal(me, null);
 
-  const wordleOnly = getLeaderboard('lb1', 'L1', 'wordle');
+  const wordleOnly = getLeaderboard('lb1', 'L1', 'wordle', 'all-time');
   assert.equal(wordleOnly.game.id, 'wordle');
   assert.deepEqual(wordleOnly.top.map((e) => [e.userId, e.points]), [['L2', 8], ['L1', 6]]);
 });
@@ -127,4 +128,24 @@ test('getLeaderboard: shows the asking user below the top 10', () => {
   const { top, me } = getLeaderboard('lb3', 'T10', null);
   assert.equal(top.length, 10);
   assert.deepEqual(me, { userId: 'T10', points: 2, played: 1, rank: 11 });
+});
+
+test('getLeaderboard: periods go by puzzle number, defaulting to this week', () => {
+  const lastWeek = weekPuzzles(currentPuzzleNumber, weekStart(1));
+  const connectionsLastWeek = weekPuzzles(connections.currentPuzzleNumber, weekStart(1));
+  submitResult(wordleShare(today, 3), 'P1', 'lb4'); // 5, this week
+  submitResult(wordleShare(lastWeek.from, 3), 'P1', 'lb4'); // 5, last week's Monday, submitted late
+  submitResult(perfect(connectionsLastWeek.to), 'P1', 'lb4'); // 6, last week's Sunday
+  submitResult(wordleShare(lastWeek.from - 30, 3), 'P1', 'lb4'); // 5, long ago
+
+  const points = (period) => getLeaderboard('lb4', 'P1', null, period).top[0]?.points;
+  assert.equal(points(null), 5, 'default: this week');
+  assert.equal(points('this-week'), 5);
+  assert.equal(points('last-week'), 11);
+  assert.equal(points('all-time'), 21);
+
+  const board = getLeaderboard('lb4', 'P1', null, null);
+  assert.equal(board.period.id, 'this-week');
+  assert.equal(board.start.getTime(), weekStart(0).getTime());
+  assert.equal(getLeaderboard('lb4', 'P1', null, 'all-time').start, null);
 });

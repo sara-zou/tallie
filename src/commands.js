@@ -17,6 +17,7 @@ import {
   submitMessage,
 } from './format.js';
 import { GAMES } from './games/registry.js';
+import { PERIODS } from './leaderboard.js';
 import { getLeaderboard, getStats, submitResult } from './service.js';
 
 const gameNames = GAMES.map((game) => game.name).join(' or ');
@@ -115,9 +116,16 @@ export const commands = [
       .setContexts(InteractionContextType.Guild)
       .addStringOption((option) =>
         option.setName('game').setDescription('Which game (default: all games combined)').addChoices(...gameChoices),
+      )
+      .addStringOption((option) =>
+        option
+          .setName('period')
+          .setDescription('Which time span (default: this week)')
+          .addChoices(...PERIODS.map((period) => ({ name: period.name, value: period.id }))),
       ),
     async execute(interaction) {
-      const board = getLeaderboard(interaction.guildId, interaction.user.id, interaction.options.getString('game'));
+      const { options, guildId, user } = interaction;
+      const board = getLeaderboard(guildId, user.id, options.getString('game'), options.getString('period'));
       if (!board.top.length) return replyPrivate(interaction, noLeaderboardMessage(board));
 
       const ids = [...board.top, board.me].filter(Boolean).map((entry) => entry.userId);

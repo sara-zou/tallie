@@ -9,6 +9,18 @@ export function puzzleNumberOn(epoch, now = new Date()) {
   return Math.floor((now.getTime() - epoch) / DAY_MS);
 }
 
+/** Midnight UTC on the Monday that starts a week: this week (weeksAgo 0), last week (1), and so on. */
+export function weekStart(weeksAgo = 0, now = new Date()) {
+  const daysSinceMonday = (now.getUTCDay() + 6) % 7; // getUTCDay: Sunday = 0
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - daysSinceMonday - 7 * weeksAgo));
+}
+
+/** The puzzle numbers in the Monday-to-Sunday week starting at `start`, given the game's currentPuzzleNumber. */
+export function weekPuzzles(currentPuzzleNumber, start) {
+  const from = currentPuzzleNumber(start);
+  return { from, to: from + 6 };
+}
+
 /** True if the puzzle can't have been released anywhere yet. */
 export function isFuturePuzzle(puzzleNumber, today) {
   return puzzleNumber > today + MAX_AHEAD;

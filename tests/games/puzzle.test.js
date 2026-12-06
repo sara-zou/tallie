@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isFuturePuzzle, parseFirst, parseNumber, puzzleNumberOn } from '../../src/games/puzzle.js';
+import { isFuturePuzzle, parseFirst, parseNumber, puzzleNumberOn, weekPuzzles, weekStart } from '../../src/games/puzzle.js';
 
 test('puzzleNumberOn counts UTC days from the epoch', () => {
   const epoch = Date.UTC(2020, 0, 1);
@@ -8,6 +8,23 @@ test('puzzleNumberOn counts UTC days from the epoch', () => {
   assert.equal(puzzleNumberOn(epoch, new Date('2020-01-01T23:59:59Z')), 0);
   assert.equal(puzzleNumberOn(epoch, new Date('2020-01-02T00:00:00Z')), 1);
   assert.equal(puzzleNumberOn(epoch, new Date('2021-01-01T00:00:00Z')), 366, 'leap year');
+});
+
+test('weekStart: midnight UTC on the Monday of the week, going back by whole weeks', () => {
+  const monday = (iso, weeksAgo) => weekStart(weeksAgo, new Date(iso)).toISOString();
+  assert.equal(monday('2026-11-30T00:00:00Z'), '2026-11-30T00:00:00.000Z', 'Monday itself');
+  assert.equal(monday('2026-12-03T15:00:00Z'), '2026-11-30T00:00:00.000Z', 'Thursday');
+  assert.equal(monday('2026-12-06T23:59:59Z'), '2026-11-30T00:00:00.000Z', 'last second of Sunday');
+  assert.equal(monday('2026-12-07T00:00:00Z'), '2026-12-07T00:00:00.000Z', 'next Monday starts a new week');
+  assert.equal(monday('2026-12-07T00:00:00Z', 1), '2026-11-30T00:00:00.000Z', 'last week');
+  assert.equal(monday('2026-01-02T12:00:00Z', 1), '2025-12-22T00:00:00.000Z', 'across a year boundary');
+});
+
+test('weekPuzzles: the seven puzzle numbers starting on that Monday', () => {
+  const epoch = Date.UTC(2026, 10, 30); // puzzle #0 on Monday 2026-11-30
+  const current = (now) => puzzleNumberOn(epoch, now);
+  assert.deepEqual(weekPuzzles(current, new Date('2026-11-30T00:00:00Z')), { from: 0, to: 6 });
+  assert.deepEqual(weekPuzzles(current, new Date('2026-12-07T00:00:00Z')), { from: 7, to: 13 });
 });
 
 test('isFuturePuzzle allows up to one ahead of today', () => {

@@ -4,6 +4,7 @@ import {
   disclaimer,
   formatDistribution,
   formatLeaderboard,
+  formatWeek,
   formatPuzzle,
   formatStats,
   helpMessage,
@@ -14,6 +15,7 @@ import {
 } from '../src/format.js';
 import { connections } from '../src/games/connections.js';
 import { wordle } from '../src/games/wordle.js';
+import { getPeriod } from '../src/leaderboard.js';
 
 const WORDLE_KEYS = ['1', '2', '3', '4', '5', '6', 'X'];
 const EMPTY = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, X: 0 };
@@ -120,29 +122,41 @@ test('helpMessage lists games, commands, and the disclaimer', () => {
 
 const names = new Map([['a', 'Ada'], ['b', 'Bo'], ['z', 'Zed']]);
 const entry = (userId, rank, points, played) => ({ userId, rank, points, played });
+const thisWeek = { period: getPeriod('this-week'), start: new Date('2026-11-30T00:00:00Z') };
+const allTime = { period: getPeriod('all-time'), start: null };
 
 test('formatLeaderboard: one line per player, shared ranks, the asking user after a gap', () => {
   const { title, description, footer } = formatLeaderboard(
-    { game: null, top: [entry('a', 1, 12, 2), entry('b', 1, 12, 2)], me: entry('z', 11, 1, 1) },
+    { game: null, ...thisWeek, top: [entry('a', 1, 12, 2), entry('b', 1, 12, 2)], me: entry('z', 11, 1, 1) },
     names,
   );
-  assert.equal(title, 'Leaderboard: all time');
+  assert.equal(title, 'Leaderboard: this week');
   assert.deepEqual(description.split('\n'), [
     '**1.** Ada: 12 points (2 played)',
     '**1.** Bo: 12 points (2 played)',
     '…',
     '**11.** Zed: 1 point (1 played)',
   ]);
-  assert.equal(footer, 'All games combined: Wordle, Connections.');
+  assert.equal(footer, 'Nov 30 – Dec 6 (UTC) · All games combined: Wordle, Connections.');
 });
 
-test('formatLeaderboard: one game has its name in the title and no footer', () => {
-  const { title, footer } = formatLeaderboard({ game: wordle, top: [entry('a', 1, 6, 1)], me: null }, names);
-  assert.equal(title, 'Wordle leaderboard: all time');
-  assert.equal(footer, null);
+test('formatLeaderboard: titles and footers by game and period', () => {
+  const board = (game, when) => formatLeaderboard({ game, ...when, top: [entry('a', 1, 6, 1)], me: null }, names);
+  assert.deepEqual(board(wordle, thisWeek), { title: 'Wordle leaderboard: this week', description: '**1.** Ada: 6 points (1 played)', footer: 'Nov 30 – Dec 6 (UTC)' });
+  assert.equal(board(wordle, allTime).title, 'Wordle leaderboard: all time');
+  assert.equal(board(wordle, allTime).footer, null);
+  assert.equal(board(null, allTime).footer, 'All games combined: Wordle, Connections.');
+  assert.equal(board(null, { period: getPeriod('last-week'), start: thisWeek.start }).title, 'Leaderboard: last week');
 });
 
-test('noLeaderboardMessage names the game if there is one', () => {
-  assert.equal(noLeaderboardMessage({ game: wordle }), 'Nobody here has recorded a Wordle result yet. Use /submit to get on the board.');
-  assert.equal(noLeaderboardMessage({ game: null }), 'Nobody here has recorded a result yet. Use /submit to get on the board.');
+test('formatWeek: Monday to Sunday, across a month and a year', () => {
+  assert.equal(formatWeek(new Date('2026-11-30T00:00:00Z')), 'Nov 30 – Dec 6 (UTC)');
+  assert.equal(formatWeek(new Date('2026-12-28T00:00:00Z')), 'Dec 28 – Jan 3 (UTC)');
+});
+
+test('noLeaderboardMessage names the game and period', () => {
+  const message = (game, period) => noLeaderboardMessage({ game, period: getPeriod(period) });
+  assert.equal(message(wordle, 'last-week'), 'Nobody here has recorded a Wordle result last week. Use /submit to get on the board.');
+  assert.equal(message(null, 'this-week'), 'Nobody here has recorded a result this week. Use /submit to get on the board.');
+  assert.equal(message(null, 'all-time'), 'Nobody here has recorded a result yet. Use /submit to get on the board.');
 });

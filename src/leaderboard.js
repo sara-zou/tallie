@@ -1,5 +1,17 @@
 // Leaderboard ranking from points already worked out per result. No Discord or database code here.
 
+/** The time spans a leaderboard can cover, default first. weeksAgo is null for all time. */
+export const PERIODS = [
+  { id: 'this-week', name: 'This week', weeksAgo: 0 },
+  { id: 'last-week', name: 'Last week', weeksAgo: 1 },
+  { id: 'all-time', name: 'All time', weeksAgo: null },
+];
+
+/** A period by its id, or undefined. */
+export function getPeriod(id) {
+  return PERIODS.find((period) => period.id === id);
+}
+
 /**
  * results: [{ userId, points }], one per puzzle played, any games mixed.
  * Returns [{ userId, points, played, rank }], best first: most points, then most puzzles played.

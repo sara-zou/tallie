@@ -74,7 +74,7 @@ export function formatDistribution(distribution, keys) {
  * The /leaderboard embed: { title, description, footer (null if none) }.
  * board: from getLeaderboard. names: Map of userId -> display name.
  */
-export function formatLeaderboard({ game, top, me }, names) {
+export function formatLeaderboard({ game, period, start, top, me }, names) {
   // "**1.**" rather than "1." so Discord doesn't turn it into a numbered list and renumber shared ranks.
   const line = ({ userId, rank, points, played }) =>
     `**${rank}.** ${names.get(userId)}: ${points} ${points === 1 ? 'point' : 'points'} (${played} played)`;
@@ -82,13 +82,24 @@ export function formatLeaderboard({ game, top, me }, names) {
   if (me) lines.push('…', line(me));
 
   return {
-    title: `${game ? `${game.name} leaderboard` : 'Leaderboard'}: all time`,
+    title: `${game ? `${game.name} leaderboard` : 'Leaderboard'}: ${period.name.toLowerCase()}`,
     description: lines.join('\n'),
-    footer: game ? null : `All games combined: ${GAMES.map((g) => g.name).join(', ')}.`,
+    footer:
+      [start && formatWeek(start), !game && `All games combined: ${GAMES.map((g) => g.name).join(', ')}.`]
+        .filter(Boolean)
+        .join(' · ') || null,
   };
 }
 
+/** "Nov 30 – Dec 6 (UTC)" for the week starting on Monday `start`. */
+export function formatWeek(start) {
+  const day = (date) => date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const end = new Date(start.getTime() + 6 * 24 * 60 * 60 * 1000);
+  return `${day(start)} – ${day(end)} (UTC)`;
+}
+
 /** Reply when a leaderboard has nobody on it. */
-export function noLeaderboardMessage({ game }) {
-  return `Nobody here has recorded ${game ? `a ${game.name} result` : 'a result'} yet. Use /submit to get on the board.`;
+export function noLeaderboardMessage({ game, period }) {
+  const when = period.weeksAgo === null ? 'yet' : period.name.toLowerCase();
+  return `Nobody here has recorded ${game ? `a ${game.name} result` : 'a result'} ${when}. Use /submit to get on the board.`;
 }

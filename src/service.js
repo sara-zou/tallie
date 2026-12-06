@@ -1,9 +1,9 @@
 // One function per thing Tallie does. Combines logic and storage, returns plain outcomes.
 // Callers (slash commands, later auto-detect) decide how to show the outcome. No discord.js here.
 import { addResult, addUserGuild, getGuildResults, getLatestGame, getResults } from './db.js';
-import { isFuturePuzzle } from './games/puzzle.js';
+import { isFuturePuzzle, weekPuzzles, weekStart } from './games/puzzle.js';
 import { GAMES, getGame, parseAnyGame } from './games/registry.js';
-import { rankPlayers, topWithUser } from './leaderboard.js';
+import { getPeriod, PERIODS, rankPlayers, topWithUser } from './leaderboard.js';
 import { computeStats } from './stats.js';
 
 /**
@@ -34,15 +34,22 @@ export function getStats(userId, gameId) {
 }
 
 /**
- * A server's all-time leaderboard, as seen by userId. Asking puts userId on this server's board.
- * gameId: one game, or null for all games combined.
- * Returns { game (null if combined), top: [{ userId, points, played, rank }], me (userId's entry if ranked below top, else null) }
+ * A server's leaderboard, as seen by userId. Asking puts userId on this server's board.
+ * gameId: one game, or null for all games combined. periodId: a PERIODS id, or null for this week.
+ * Weeks go by puzzle number, so a late submission counts toward the week its puzzle came out.
+ * Returns { game (null if combined), period, start (the week's Monday, null for all time),
+ *   top: [{ userId, points, played, rank }], me (userId's entry if ranked below top, else null) }
  */
-export function getLeaderboard(guildId, userId, gameId) {
+export function getLeaderboard(guildId, userId, gameId, periodId) {
   addUserGuild(userId, guildId);
   const game = gameId ? getGame(gameId) : null;
-  const results = (game ? [game] : GAMES).flatMap((g) =>
-    getGuildResults(guildId, g.id).map((r) => ({ userId: r.userId, points: g.points(r) })),
-  );
-  return { game, ...topWithUser(rankPlayers(results), userId) };
+  const period = getPeriod(periodId) ?? PERIODS[0];
+  const start = period.weeksAgo === null ? null : weekStart(period.weeksAgo);
+
+  // Each game numbers its puzzles differently, so each gets its own range for the week.
+  const results = (game ? [game] : GAMES).flatMap((g) => {
+    const { from, to } = start ? weekPuzzles(g.currentPuzzleNumber, start) : {};
+    return getGuildResults(guildId, g.id, from, to).map((r) => ({ userId: r.userId, points: g.points(r) }));
+  });
+  return { game, period, start, ...topWithUser(rankPlayers(results), userId) };
 }
