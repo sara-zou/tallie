@@ -19,10 +19,12 @@ test('every game has a link command', () => {
   for (const game of GAMES) assert.ok(names.includes(game.id), `missing /${game.id}`);
 });
 
-test('/stats offers every game as a choice', () => {
-  const stats = commands.find((c) => c.data.name === 'stats').data.toJSON();
-  const choices = stats.options.find((o) => o.name === 'game').choices.map((c) => c.value);
-  assert.deepEqual(choices, GAMES.map((game) => game.id));
+test('/stats and /leaderboard offer every game as a choice', () => {
+  for (const name of ['stats', 'leaderboard']) {
+    const json = commands.find((c) => c.data.name === name).data.toJSON();
+    const choices = json.options.find((o) => o.name === 'game').choices.map((c) => c.value);
+    assert.deepEqual(choices, GAMES.map((game) => game.id), `/${name}`);
+  }
 });
 
 test('/submit names every game', () => {

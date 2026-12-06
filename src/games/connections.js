@@ -59,6 +59,8 @@ export const connections = {
   currentPuzzleNumber,
   scoreKeys: ['0', '1', '2', '3'], // mistakes; a fail is always 'X'
   distributionTitle: 'Mistakes',
+  /** Leaderboard points: 0 mistakes = 6, one less per mistake down to 3 mistakes = 3. A fail = 1 for playing. */
+  points: ({ solved, score }) => (solved ? 6 - score : 1),
   /** "perfect, no mistakes", "solved with 2 mistakes", or "not solved (2/4 groups)" */
   formatScore: ({ solved, score, details }) => {
     if (!solved) return `not solved (${details.groupsFound}/4 groups)`;

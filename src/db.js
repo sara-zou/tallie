@@ -8,6 +8,8 @@ let db;
 let insertResult;
 let selectResults;
 let selectLatestGame;
+let insertUserGuild;
+let selectGuildResults;
 
 // Opened on first use, so scripts that only import commands (like deploy-commands) don't create the file.
 function open() {
@@ -26,7 +28,19 @@ function open() {
       guild_id      TEXT,
       submitted_at  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
       UNIQUE (user_id, game, puzzle_number)
-    )
+    );
+
+    -- Which servers each user has used Tallie in, so leaderboards can list a server's players
+    -- without the privileged Server Members intent.
+    CREATE TABLE IF NOT EXISTS user_guilds (
+      user_id  TEXT NOT NULL,
+      guild_id TEXT NOT NULL,
+      PRIMARY KEY (user_id, guild_id)
+    );
+
+    -- Fill in from results submitted before user_guilds existed. Adds nothing once they're all in.
+    INSERT OR IGNORE INTO user_guilds (user_id, guild_id)
+    SELECT DISTINCT user_id, guild_id FROM results WHERE guild_id IS NOT NULL;
   `);
   insertResult = db.prepare(`
     INSERT INTO results (user_id, game, puzzle_number, solved, score, details, guild_id)
@@ -45,7 +59,18 @@ function open() {
     ORDER BY submitted_at DESC, id DESC
     LIMIT 1
   `);
+  insertUserGuild = db.prepare(`
+    INSERT OR IGNORE INTO user_guilds (user_id, guild_id) VALUES (?, ?)
+  `);
+  selectGuildResults = db.prepare(`
+    SELECT r.user_id AS userId, r.puzzle_number AS puzzleNumber, r.solved, r.score, r.details
+    FROM results r
+    JOIN user_guilds ug ON ug.user_id = r.user_id AND ug.guild_id = ?
+    WHERE r.game = ?
+  `);
 }
+
+const toResult = (row) => ({ ...row, solved: row.solved === 1, details: row.details ? JSON.parse(row.details) : null });
 
 /** Save a parsed result. Returns 'inserted', or 'duplicate' if this user already recorded that puzzle. */
 export function addResult(result, userId, guildId) {
@@ -65,13 +90,23 @@ export function addResult(result, userId, guildId) {
 /** A user's results for one game, oldest puzzle first. */
 export function getResults(userId, game) {
   open();
-  return selectResults
-    .all(userId, game)
-    .map((r) => ({ ...r, solved: r.solved === 1, details: r.details ? JSON.parse(r.details) : null }));
+  return selectResults.all(userId, game).map(toResult);
 }
 
 /** The game a user submitted most recently, or null if they haven't submitted anything. */
 export function getLatestGame(userId) {
   open();
   return selectLatestGame.get(userId)?.game ?? null;
+}
+
+/** Record that a user has used Tallie in a server. Safe to call repeatedly. */
+export function addUserGuild(userId, guildId) {
+  open();
+  insertUserGuild.run(userId, guildId);
+}
+
+/** Results for one game from everyone who has used Tallie in this server, wherever they submitted them. */
+export function getGuildResults(guildId, game) {
+  open();
+  return selectGuildResults.all(guildId, game).map(toResult);
 }

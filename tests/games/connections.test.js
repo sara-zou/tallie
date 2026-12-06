@@ -115,3 +115,8 @@ test('formatScore', () => {
   assert.equal(connections.formatScore(parseConnections(FAIL_TWO_GROUPS)), 'not solved (2/4 groups)');
   assert.equal(connections.formatScore(parseConnections(FAIL_NO_GROUPS)), 'not solved (0/4 groups)');
 });
+
+test('points: 0 mistakes = 6, down to 3 mistakes = 3, a fail = 1', () => {
+  const points = (score) => connections.points({ solved: score !== null, score });
+  assert.deepEqual([0, 1, 2, 3, null].map(points), [6, 5, 4, 3, 1]);
+});

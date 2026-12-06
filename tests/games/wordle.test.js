@@ -117,3 +117,8 @@ test('formatScore', () => {
   assert.equal(wordle.formatScore(FAIL), 'X/6');
   assert.equal(wordle.formatScore(solve(3, true)), '3/6 (hard mode)');
 });
+
+test('points: 1/6 and 2/6 = 6, down to 6/6 = 2, a fail = 1', () => {
+  const points = (score) => wordle.points({ solved: score !== null, score });
+  assert.deepEqual([1, 2, 3, 4, 5, 6, null].map(points), [6, 6, 5, 4, 3, 2, 1]);
+});

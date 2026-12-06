@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 process.env.DATABASE_PATH = ':memory:'; // db.js opens lazily, so this applies before the first query
 
-const { getStats, submitResult } = await import('../src/service.js');
+const { getLeaderboard, getStats, submitResult } = await import('../src/service.js');
 const { currentPuzzleNumber } = await import('../src/games/wordle.js');
 const connections = await import('../src/games/connections.js');
 const { getResults } = await import('../src/db.js');
@@ -92,4 +92,39 @@ test('getStats with a game they have not played returns that game with no stats'
   const { game, stats } = getStats('d2', 'connections');
   assert.equal(game.id, 'connections');
   assert.equal(stats, null);
+});
+
+// Leaderboards. Each test uses its own server ids, since the database is shared across tests.
+const wordleShare = (n, guesses) => `Wordle ${n} ${guesses}/6 ` + '⬛⬛⬛⬛⬛ '.repeat(guesses - 1) + '🟩🟩🟩🟩🟩';
+
+test('getLeaderboard: all games combined, or one game, ranked by points', () => {
+  submitResult(wordleShare(today, 2), 'L1', 'lb1'); // 6
+  submitResult(perfect(connectionsToday), 'L1', 'lb1'); // 6
+  submitResult(wordleShare(today, 4), 'L2', 'lb1'); // 4
+  submitResult(wordleShare(today - 400, 4), 'L2', 'lb1'); // 4, long ago: all time counts it
+
+  const { game, top, me } = getLeaderboard('lb1', 'L1', null);
+  assert.equal(game, null);
+  assert.deepEqual(top, [
+    { userId: 'L1', points: 12, played: 2, rank: 1 },
+    { userId: 'L2', points: 8, played: 2, rank: 2 },
+  ]);
+  assert.equal(me, null);
+
+  const wordleOnly = getLeaderboard('lb1', 'L1', 'wordle');
+  assert.equal(wordleOnly.game.id, 'wordle');
+  assert.deepEqual(wordleOnly.top.map((e) => [e.userId, e.points]), [['L2', 8], ['L1', 6]]);
+});
+
+test('getLeaderboard: results follow a user to any server they use Tallie in', () => {
+  submitResult(wordleShare(today, 3), 'L3', 'lbA');
+  assert.deepEqual(getLeaderboard('lbB', 'someone-else', null).top, [], 'L3 not on server B yet');
+  assert.deepEqual(getLeaderboard('lbB', 'L3', null).top.map((e) => e.userId), ['L3'], 'asking joins the board');
+});
+
+test('getLeaderboard: shows the asking user below the top 10', () => {
+  for (let i = 0; i < 11; i++) submitResult(wordleShare(today, i === 10 ? 6 : 2), `T${i}`, 'lb3');
+  const { top, me } = getLeaderboard('lb3', 'T10', null);
+  assert.equal(top.length, 10);
+  assert.deepEqual(me, { userId: 'T10', points: 2, played: 1, rank: 11 });
 });

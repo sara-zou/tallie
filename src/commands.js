@@ -7,9 +7,17 @@ import {
   MessageFlags,
   SlashCommandBuilder,
 } from 'discord.js';
-import { formatStats, helpMessage, noStatsMessage, playMessage, submitMessage } from './format.js';
+import {
+  formatLeaderboard,
+  formatStats,
+  helpMessage,
+  noLeaderboardMessage,
+  noStatsMessage,
+  playMessage,
+  submitMessage,
+} from './format.js';
 import { GAMES } from './games/registry.js';
-import { getStats, submitResult } from './service.js';
+import { getLeaderboard, getStats, submitResult } from './service.js';
 
 const gameNames = GAMES.map((game) => game.name).join(' or ');
 
@@ -25,6 +33,15 @@ function targetUser(interaction) {
   const member = interaction.options.getMember('user') ?? (self ? interaction.member : null);
   return { user, self, name: member?.displayName ?? user.displayName };
 }
+
+// Display names for user IDs in this server. Fetching specific members doesn't need the Server Members intent.
+// Anyone who has left the server falls back to a mention, which shows their name without pinging in an embed.
+async function displayNames(guild, ids) {
+  const members = await guild.members.fetch({ user: ids }).catch(() => new Map());
+  return new Map(ids.map((id) => [id, members.get(id)?.displayName ?? `<@${id}>`]));
+}
+
+const gameChoices = GAMES.map((game) => ({ name: game.name, value: game.id }));
 
 // A link command for one game, e.g. /wordle. One per game in the registry.
 function linkCommand(game) {
@@ -79,7 +96,7 @@ export const commands = [
         option
           .setName('game')
           .setDescription('Which game (default: the one you submitted most recently)')
-          .addChoices(...GAMES.map((game) => ({ name: game.name, value: game.id }))),
+          .addChoices(...gameChoices),
       )
       .addUserOption((option) => option.setName('user').setDescription('Whose stats to show (default: you)')),
     async execute(interaction) {
@@ -88,6 +105,25 @@ export const commands = [
       if (!stats) return replyPrivate(interaction, noStatsMessage(game, self ? null : name));
 
       const embed = new EmbedBuilder().setTitle(`${game.name} stats for ${name}`).setDescription(formatStats(game, stats));
+      await interaction.reply({ embeds: [embed] });
+    },
+  },
+  {
+    data: new SlashCommandBuilder()
+      .setName('leaderboard')
+      .setDescription("Show this server's leaderboard")
+      .setContexts(InteractionContextType.Guild)
+      .addStringOption((option) =>
+        option.setName('game').setDescription('Which game (default: all games combined)').addChoices(...gameChoices),
+      ),
+    async execute(interaction) {
+      const board = getLeaderboard(interaction.guildId, interaction.user.id, interaction.options.getString('game'));
+      if (!board.top.length) return replyPrivate(interaction, noLeaderboardMessage(board));
+
+      const ids = [...board.top, board.me].filter(Boolean).map((entry) => entry.userId);
+      const { title, description, footer } = formatLeaderboard(board, await displayNames(interaction.guild, ids));
+      const embed = new EmbedBuilder().setTitle(title).setDescription(description);
+      if (footer) embed.setFooter({ text: footer });
       await interaction.reply({ embeds: [embed] });
     },
   },

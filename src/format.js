@@ -69,3 +69,26 @@ export function formatDistribution(distribution, keys) {
   });
   return '```\n' + lines.join('\n') + '\n```';
 }
+
+/**
+ * The /leaderboard embed: { title, description, footer (null if none) }.
+ * board: from getLeaderboard. names: Map of userId -> display name.
+ */
+export function formatLeaderboard({ game, top, me }, names) {
+  // "**1.**" rather than "1." so Discord doesn't turn it into a numbered list and renumber shared ranks.
+  const line = ({ userId, rank, points, played }) =>
+    `**${rank}.** ${names.get(userId)}: ${points} ${points === 1 ? 'point' : 'points'} (${played} played)`;
+  const lines = top.map(line);
+  if (me) lines.push('…', line(me));
+
+  return {
+    title: `${game ? `${game.name} leaderboard` : 'Leaderboard'}: all time`,
+    description: lines.join('\n'),
+    footer: game ? null : `All games combined: ${GAMES.map((g) => g.name).join(', ')}.`,
+  };
+}
+
+/** Reply when a leaderboard has nobody on it. */
+export function noLeaderboardMessage({ game }) {
+  return `Nobody here has recorded ${game ? `a ${game.name} result` : 'a result'} yet. Use /submit to get on the board.`;
+}

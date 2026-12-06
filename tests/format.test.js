@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import {
   disclaimer,
   formatDistribution,
+  formatLeaderboard,
   formatPuzzle,
   formatStats,
   helpMessage,
+  noLeaderboardMessage,
   noStatsMessage,
   playMessage,
   submitMessage,
@@ -114,4 +116,33 @@ test('helpMessage lists games, commands, and the disclaimer', () => {
   assert.match(text, /^Tallie tracks your daily puzzle results\. Games: Wordle, Connections\./);
   assert.match(text, /\*\*\/ping\*\*: Check that Tallie is online/);
   assert.match(text, /-# Tallie is not affiliated with The New York Times\.$/);
+});
+
+const names = new Map([['a', 'Ada'], ['b', 'Bo'], ['z', 'Zed']]);
+const entry = (userId, rank, points, played) => ({ userId, rank, points, played });
+
+test('formatLeaderboard: one line per player, shared ranks, the asking user after a gap', () => {
+  const { title, description, footer } = formatLeaderboard(
+    { game: null, top: [entry('a', 1, 12, 2), entry('b', 1, 12, 2)], me: entry('z', 11, 1, 1) },
+    names,
+  );
+  assert.equal(title, 'Leaderboard: all time');
+  assert.deepEqual(description.split('\n'), [
+    '**1.** Ada: 12 points (2 played)',
+    '**1.** Bo: 12 points (2 played)',
+    '…',
+    '**11.** Zed: 1 point (1 played)',
+  ]);
+  assert.equal(footer, 'All games combined: Wordle, Connections.');
+});
+
+test('formatLeaderboard: one game has its name in the title and no footer', () => {
+  const { title, footer } = formatLeaderboard({ game: wordle, top: [entry('a', 1, 6, 1)], me: null }, names);
+  assert.equal(title, 'Wordle leaderboard: all time');
+  assert.equal(footer, null);
+});
+
+test('noLeaderboardMessage names the game if there is one', () => {
+  assert.equal(noLeaderboardMessage({ game: wordle }), 'Nobody here has recorded a Wordle result yet. Use /submit to get on the board.');
+  assert.equal(noLeaderboardMessage({ game: null }), 'Nobody here has recorded a result yet. Use /submit to get on the board.');
 });

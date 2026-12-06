@@ -52,6 +52,8 @@ export const wordle = {
   currentPuzzleNumber,
   scoreKeys: ['1', '2', '3', '4', '5', '6'], // distribution rows; a fail is always 'X'
   distributionTitle: 'Guess distribution',
+  /** Leaderboard points: 1/6 or 2/6 = 6, then one less per guess down to 6/6 = 2. A fail = 1 for playing. */
+  points: ({ solved, score }) => (solved ? Math.min(6, 8 - score) : 1),
   /** "4/6", "X/6", or "3/6 (hard mode)" */
   formatScore: ({ solved, score, details }) => `${solved ? score : 'X'}/6${details?.hardMode ? ' (hard mode)' : ''}`,
 };
