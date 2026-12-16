@@ -103,3 +103,9 @@ test('points: 450+ = 6, 350+ = 5, 250+ = 4, 150+ = 3, lower = 2, no answers = 1'
   const points = (score) => krillion.points({ solved: score !== null, score });
   assert.deepEqual([700, 450, 449, 350, 349, 250, 249, 150, 149, 0, null].map(points), [6, 6, 5, 5, 4, 4, 3, 3, 2, 2, 1]);
 });
+
+test('scoreBucket puts each score in one of the scoreKeys rows', () => {
+  const rows = [0, 99, 100, 345, 599, 600, 700].map(krillion.scoreBucket);
+  assert.deepEqual(rows, ['0–99', '0–99', '100–199', '300–399', '500–599', '600–700', '600–700']);
+  for (let score = 0; score <= 700; score++) assert.ok(krillion.scoreKeys.includes(krillion.scoreBucket(score)), `${score}`);
+});

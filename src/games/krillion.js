@@ -7,6 +7,7 @@ export const KRILLION_URL = 'https://krillion.io/';
 const EPOCH = Date.UTC(2026, 6, 15);
 const ANSWERS = 7;
 const MAX_SCORE = 700;
+const RANGE = 100; // /stats groups scores into ranges this wide
 
 // One square per answer, from no answer through the most common answer up to a one-in-a-krillion.
 const TIERS = ['blank', 'bubble', 'fish', 'squid', 'lantern', 'star'];
@@ -58,6 +59,13 @@ export const krillion = {
   url: KRILLION_URL,
   parse: parseKrillion,
   currentPuzzleNumber,
+  // Distribution rows, best first: '600–700', '500–599', ..., '0–99'. No answers is always 'X'.
+  scoreKeys: ['600–700', '500–599', '400–499', '300–399', '200–299', '100–199', '0–99'],
+  /** The scoreKeys row a score belongs in: 345 -> '300–399'. The top row also takes 700. */
+  scoreBucket: (score) => {
+    const from = Math.min(Math.floor(score / RANGE), MAX_SCORE / RANGE - 1) * RANGE;
+    return from === MAX_SCORE - RANGE ? `${from}–${MAX_SCORE}` : `${from}–${from + RANGE - 1}`;
+  },
   distributionTitle: 'Scores',
   /** Leaderboard points: 450+ = 6, 350+ = 5, 250+ = 4, 150+ = 3, below that 2. No answers = 1 for playing. */
   points: ({ solved, score }) => (solved ? 2 + [150, 250, 350, 450].filter((cutoff) => score >= cutoff).length : 1),

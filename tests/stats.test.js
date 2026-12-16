@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { computeStats } from '../src/stats.js';
 
 const TODAY = 1993;
-const KEYS = ['1', '2', '3', '4', '5', '6'];
+const KEYS = { scoreKeys: ['1', '2', '3', '4', '5', '6'] };
 const win = (puzzleNumber, score = 4) => ({ puzzleNumber, solved: true, score });
 const fail = (puzzleNumber) => ({ puzzleNumber, solved: false, score: null });
 
@@ -76,7 +76,14 @@ test('distribution and win rate', () => {
 });
 
 test('distribution uses the game\'s score keys (Connections: mistakes 0-3)', () => {
-  const s = computeStats([win(1989, 0), win(1990, 2), win(1991, 0), fail(1992)], TODAY, ['0', '1', '2', '3']);
+  const s = computeStats([win(1989, 0), win(1990, 2), win(1991, 0), fail(1992)], TODAY, { scoreKeys: ['0', '1', '2', '3'] });
   assert.deepEqual(s.distribution, { 0: 2, 1: 0, 2: 1, 3: 0, X: 1 });
   assert.deepEqual(Object.keys(s.distribution), ['0', '1', '2', '3', 'X']);
+});
+
+test('distribution groups scores into rows when the game gives scoreBucket (Krillion: 0–700)', () => {
+  const game = { scoreKeys: ['high', 'low'], scoreBucket: (score) => (score >= 300 ? 'high' : 'low') };
+  const s = computeStats([win(1989, 345), win(1990, 260), win(1991, 700), fail(1992)], TODAY, game);
+  assert.deepEqual(s.distribution, { high: 2, low: 1, X: 1 });
+  assert.deepEqual(Object.keys(s.distribution), ['high', 'low', 'X']);
 });

@@ -45,6 +45,11 @@ test('distribution: a small nonzero count still shows one block', () => {
   assert.equal(bars({ 4: 100, 6: 1 })[5], '6 █ 1');
 });
 
+test('distribution: labels of different lengths are padded so the bars line up', () => {
+  const lines = formatDistribution({ '100–199': 2, '0–99': 1, X: 0 }, ['100–199', '0–99', 'X']).split('\n').slice(1, -1);
+  assert.deepEqual(lines, [`100–199 ${'█'.repeat(12)} 2`, `0–99    ${'█'.repeat(6)} 1`, 'X       ▏ 0']);
+});
+
 test('distribution: uses the keys given, e.g. Connections mistakes', () => {
   const lines = bars({ 0: 2, 2: 1, X: 1 }, ['0', '1', '2', '3', 'X']);
   assert.deepEqual(lines.map((line) => line[0]), ['0', '1', '2', '3', 'X']);

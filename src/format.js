@@ -62,10 +62,11 @@ export function formatStats(game, s) {
 /** Text bars, one per key in order, scaled to the most common score, in a code block so they line up. */
 export function formatDistribution(distribution, keys) {
   const max = Math.max(...keys.map((key) => distribution[key]));
+  const width = Math.max(...keys.map((key) => key.length)); // pad labels like '0–99' and '600–700' to line up
   const lines = keys.map((key) => {
     const n = distribution[key];
     const bar = n === 0 ? '▏' : '█'.repeat(Math.max(1, Math.round((n / max) * BAR_WIDTH)));
-    return `${key} ${bar} ${n}`;
+    return `${key.padEnd(width)} ${bar} ${n}`;
   });
   return '```\n' + lines.join('\n') + '\n```';
 }

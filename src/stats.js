@@ -7,9 +7,11 @@ const GRACE = 2;
 /**
  * results: [{ puzzleNumber, solved, score }] in any order.
  * today: today's puzzle number (UTC).
- * scoreKeys: the game's possible scores, e.g. ['1', ..., '6']. Fails are counted under 'X'.
+ * game: { scoreKeys, scoreBucket? }. scoreKeys are the distribution rows, e.g. ['1', ..., '6']; fails are counted
+ * under 'X'. A game whose scores are too many for one row each (Krillion: 0–700) gives scoreBucket(score) to name
+ * the row a score belongs in; otherwise the score itself is the row.
  */
-export function computeStats(results, today, scoreKeys) {
+export function computeStats(results, today, { scoreKeys, scoreBucket = String }) {
   const sorted = [...results].sort((a, b) => a.puzzleNumber - b.puzzleNumber);
   const distribution = Object.fromEntries([...scoreKeys, 'X'].map((key) => [key, 0]));
 
@@ -33,7 +35,7 @@ export function computeStats(results, today, scoreKeys) {
     played++;
     if (r.solved) {
       wins++;
-      distribution[r.score]++;
+      distribution[scoreBucket(r.score)]++;
     } else {
       distribution.X++;
     }

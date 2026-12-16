@@ -30,7 +30,7 @@ export function submitResult(text, userId, guildId) {
 export function getStats(userId, gameId) {
   const game = getGame(gameId ?? getLatestGame(userId)) ?? GAMES[0];
   const results = getResults(userId, game.id);
-  return { game, stats: results.length ? computeStats(results, game.currentPuzzleNumber(), game.scoreKeys) : null };
+  return { game, stats: results.length ? computeStats(results, game.currentPuzzleNumber(), game) : null };
 }
 
 /**
