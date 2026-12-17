@@ -3,6 +3,16 @@ import { GAMES, getGame } from './games/registry.js';
 
 const BAR_WIDTH = 12;
 
+const orList = (items) => new Intl.ListFormat('en', { type: 'disjunction' }).format(items);
+
+/** "Wordle, Connections, or Krillion" */
+export function gameNames(games = GAMES) {
+  return orList(games.map((game) => game.name));
+}
+
+// How /stats words wins, unless the game gives its own winWords (Krillion: a game with any answers counts).
+const WIN_WORDS = { rate: 'Win rate', inARow: (n) => `${n} ${n === 1 ? 'win' : 'wins'} in a row` };
+
 /** "Wordle #1,993" */
 export function formatPuzzle(game, puzzleNumber) {
   return `${game.name} #${puzzleNumber.toLocaleString('en-US')}`;
@@ -11,7 +21,7 @@ export function formatPuzzle(game, puzzleNumber) {
 /** "-# Tallie is not affiliated with X." for the given games' publishers. Discord shows -# lines as small print. */
 export function disclaimer(games = GAMES) {
   const publishers = [...new Set(games.map((game) => game.publisher))];
-  return `-# Tallie is not affiliated with ${publishers.join(' or ')}.`;
+  return `-# Tallie is not affiliated with ${orList(publishers)}.`;
 }
 
 /** Reply text for a game's link command. */
@@ -29,8 +39,7 @@ export function helpMessage(commands) {
 /** Reply text for a submitResult outcome. `who` is how to name the user in the public "recorded" message. */
 export function submitMessage({ status, result }, who) {
   if (status === 'unrecognized') {
-    const names = GAMES.map((game) => game.name).join(' or ');
-    return `I couldn't find a ${names} result in that. Paste the full share text from the game.`;
+    return `I couldn't find a ${gameNames()} result in that. Paste the full share text from the game.`;
   }
   const game = getGame(result.game);
   const puzzle = formatPuzzle(game, result.puzzleNumber);
@@ -48,11 +57,11 @@ export function noStatsMessage(game, name) {
 
 /** The body of the /stats embed. */
 export function formatStats(game, s) {
-  const wins = (n) => `${n} ${n === 1 ? 'win' : 'wins'} in a row`;
+  const { rate, inARow } = game.winWords ?? WIN_WORDS;
   return [
-    `**Played** ${s.played} · **Win rate** ${Math.round(s.winRate * 100)}%`,
-    `**Current streak** ${s.currentStreak} (${wins(s.currentWinStreak)})`,
-    `**Best streak** ${s.maxStreak} (${wins(s.maxWinStreak)})`,
+    `**Played** ${s.played} · **${rate}** ${Math.round(s.winRate * 100)}%`,
+    `**Current streak** ${s.currentStreak} (${inARow(s.currentWinStreak)})`,
+    `**Best streak** ${s.maxStreak} (${inARow(s.maxWinStreak)})`,
     '',
     `**${game.distributionTitle}**`,
     formatDistribution(s.distribution, [...game.scoreKeys, 'X']),

@@ -10,6 +10,7 @@ import {
 import {
   formatLeaderboard,
   formatStats,
+  gameNames,
   helpMessage,
   noLeaderboardMessage,
   noStatsMessage,
@@ -19,8 +20,6 @@ import {
 import { GAMES } from './games/registry.js';
 import { PERIODS } from './leaderboard.js';
 import { getLeaderboard, getStats, submitResult } from './service.js';
-
-const gameNames = GAMES.map((game) => game.name).join(' or ');
 
 const replyPrivate = (interaction, content) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
 // Public messages name users without pinging them.
@@ -76,7 +75,7 @@ export const commands = [
   {
     data: new SlashCommandBuilder()
       .setName('submit')
-      .setDescription(`Record your ${gameNames} result`)
+      .setDescription(`Record your ${gameNames()} result`)
       .setContexts(InteractionContextType.Guild)
       .addStringOption((option) =>
         option.setName('text').setDescription('Paste the share text from the game').setRequired(true),

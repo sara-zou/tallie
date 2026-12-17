@@ -6,6 +6,7 @@ process.env.DATABASE_PATH = ':memory:'; // db.js opens lazily, so this applies b
 const { getLeaderboard, getStats, submitResult } = await import('../src/service.js');
 const { currentPuzzleNumber } = await import('../src/games/wordle.js');
 const connections = await import('../src/games/connections.js');
+const krillion = await import('../src/games/krillion.js');
 const { getResults } = await import('../src/db.js');
 const { weekPuzzles, weekStart } = await import('../src/games/puzzle.js');
 
@@ -56,6 +57,22 @@ test('records Connections, with the same rules as Wordle', () => {
   assert.equal(outcome.result.game, 'connections');
   assert.equal(submitResult(perfect(connectionsToday), 'c1', 'g1').status, 'duplicate');
   assert.equal(submitResult(perfect(connectionsToday + 2), 'c1', 'g1').status, 'future', 'uses Connections numbering');
+});
+
+test('records Krillion: score, tier counts, and stats grouped into score ranges', () => {
+  const k = (n, score, row) => `Krillion #${n} 🦐\n${score}\n\n${row}`;
+  const kToday = krillion.currentPuzzleNumber();
+  assert.equal(submitResult(k(kToday, 345, '⬛🐟🦑🏮🌟🫧🦑'), 'k1', 'g1').status, 'recorded');
+  assert.equal(submitResult(k(kToday, 345, '⬛🐟🦑🏮🌟🫧🦑'), 'k1', 'g1').status, 'duplicate');
+  assert.equal(submitResult(k(kToday + 2, 260, '🫧🫧🐟🐟🦑🦑🦑'), 'k1', 'g1').status, 'future');
+  submitResult(k(kToday - 1, 260, '🫧🫧🐟🐟🦑🦑🦑'), 'k1', 'g1');
+
+  assert.deepEqual(getResults('k1', 'krillion').find((r) => r.score === 345).details, { blank: 1, bubble: 1, fish: 1, squid: 2, lantern: 1, star: 1 });
+  const { game, stats } = getStats('k1');
+  assert.equal(game.id, 'krillion');
+  assert.equal(stats.currentStreak, 2);
+  assert.equal(stats.distribution['300–399'], 1);
+  assert.equal(stats.distribution['200–299'], 1);
 });
 
 test('the same puzzle number in different games is not a duplicate', () => {

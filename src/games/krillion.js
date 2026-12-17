@@ -67,6 +67,8 @@ export const krillion = {
     return from === MAX_SCORE - RANGE ? `${from}–${MAX_SCORE}` : `${from}–${from + RANGE - 1}`;
   },
   distributionTitle: 'Scores',
+  // /stats wording: the only way to "lose" is to give no answers at all.
+  winWords: { rate: 'Answered', inARow: (n) => `${n} answered in a row` },
   /** Leaderboard points: 450+ = 6, 350+ = 5, 250+ = 4, 150+ = 3, below that 2. No answers = 1 for playing. */
   points: ({ solved, score }) => (solved ? 2 + [150, 250, 350, 450].filter((cutoff) => score >= cutoff).length : 1),
   /** "scored 345", "scored 345 · found a one in a krillion 🌟", or "no answers" */

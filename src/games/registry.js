@@ -1,8 +1,9 @@
 // The games Tallie supports. To add a game, write games/<game>.js and list it here.
 import { connections } from './connections.js';
+import { krillion } from './krillion.js';
 import { wordle } from './wordle.js';
 
-export const GAMES = [wordle, connections];
+export const GAMES = [wordle, connections, krillion];
 
 const byId = new Map(GAMES.map((game) => [game.id, game]));
 

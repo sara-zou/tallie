@@ -7,6 +7,7 @@ import {
   formatWeek,
   formatPuzzle,
   formatStats,
+  gameNames,
   helpMessage,
   noLeaderboardMessage,
   noStatsMessage,
@@ -14,6 +15,7 @@ import {
   submitMessage,
 } from '../src/format.js';
 import { connections } from '../src/games/connections.js';
+import { krillion } from '../src/games/krillion.js';
 import { wordle } from '../src/games/wordle.js';
 import { getPeriod } from '../src/leaderboard.js';
 
@@ -73,6 +75,21 @@ test('formatStats wording', () => {
   assert.match(text, /\*\*Guess distribution\*\*\n```\n1 ▏ 0/, 'includes the distribution');
 });
 
+test("formatStats uses the game's own win wording if it has one (Krillion)", () => {
+  const distribution = { ...Object.fromEntries(krillion.scoreKeys.map((key) => [key, 0])), '300–399': 3, X: 1 };
+  const text = formatStats(krillion, { ...STATS, distribution });
+  assert.match(text, /\*\*Played\*\* 4 · \*\*Answered\*\* 75%/);
+  assert.match(text, /\*\*Current streak\*\* 4 \(1 answered in a row\)/);
+  assert.match(text, /\*\*Best streak\*\* 4 \(2 answered in a row\)/);
+  assert.match(text, /\*\*Scores\*\*\n```\n600–700 ▏ 0/);
+});
+
+test('gameNames lists games with commas and "or"', () => {
+  assert.equal(gameNames([wordle]), 'Wordle');
+  assert.equal(gameNames([wordle, connections]), 'Wordle or Connections');
+  assert.equal(gameNames(), 'Wordle, Connections, or Krillion');
+});
+
 test("formatStats uses the game's distribution title and rows", () => {
   const text = formatStats(connections, { ...STATS, distribution: { 0: 1, 1: 1, 2: 1, 3: 0, X: 1 } });
   assert.match(text, /\*\*Mistakes\*\*\n```\n0 /);
@@ -83,7 +100,7 @@ test('submitMessage for each outcome', () => {
   const result = { game: 'wordle', puzzleNumber: 1993, solved: true, score: 4, details: { hardMode: false } };
   assert.equal(
     submitMessage({ status: 'unrecognized' }),
-    "I couldn't find a Wordle or Connections result in that. Paste the full share text from the game.",
+    "I couldn't find a Wordle, Connections, or Krillion result in that. Paste the full share text from the game.",
   );
   assert.equal(submitMessage({ status: 'future', result }), "Wordle #1,993 isn't out yet.");
   assert.equal(submitMessage({ status: 'duplicate', result }), "You've already recorded Wordle #1,993.");
@@ -106,8 +123,9 @@ test('noStatsMessage for self and others', () => {
 });
 
 test('disclaimer names each publisher once', () => {
-  assert.equal(disclaimer(), '-# Tallie is not affiliated with The New York Times.');
+  assert.equal(disclaimer(), '-# Tallie is not affiliated with The New York Times or Krillion.');
   assert.equal(disclaimer([{ publisher: 'A' }, { publisher: 'B' }, { publisher: 'A' }]), '-# Tallie is not affiliated with A or B.');
+  assert.equal(disclaimer([{ publisher: 'A' }, { publisher: 'B' }, { publisher: 'C' }]), '-# Tallie is not affiliated with A, B, or C.');
 });
 
 test('playMessage', () => {
@@ -120,9 +138,9 @@ test('playMessage', () => {
 
 test('helpMessage lists games, commands, and the disclaimer', () => {
   const text = helpMessage([{ name: 'ping', description: 'Check that Tallie is online' }]);
-  assert.match(text, /^Tallie tracks your daily puzzle results\. Games: Wordle, Connections\./);
+  assert.match(text, /^Tallie tracks your daily puzzle results\. Games: Wordle, Connections, Krillion\./);
   assert.match(text, /\*\*\/ping\*\*: Check that Tallie is online/);
-  assert.match(text, /-# Tallie is not affiliated with The New York Times\.$/);
+  assert.match(text, /-# Tallie is not affiliated with The New York Times or Krillion\.$/);
 });
 
 const names = new Map([['a', 'Ada'], ['b', 'Bo'], ['z', 'Zed']]);
@@ -142,7 +160,7 @@ test('formatLeaderboard: one line per player, shared ranks, the asking user afte
     '…',
     '**11.** Zed: 1 point (1 played)',
   ]);
-  assert.equal(footer, 'Nov 30 – Dec 6 (UTC) · All games combined: Wordle, Connections.');
+  assert.equal(footer, 'Nov 30 – Dec 6 (UTC) · All games combined: Wordle, Connections, Krillion.');
 });
 
 test('formatLeaderboard: titles and footers by game and period', () => {
@@ -150,7 +168,7 @@ test('formatLeaderboard: titles and footers by game and period', () => {
   assert.deepEqual(board(wordle, thisWeek), { title: 'Wordle leaderboard: this week', description: '**1.** Ada: 6 points (1 played)', footer: 'Nov 30 – Dec 6 (UTC)' });
   assert.equal(board(wordle, allTime).title, 'Wordle leaderboard: all time');
   assert.equal(board(wordle, allTime).footer, null);
-  assert.equal(board(null, allTime).footer, 'All games combined: Wordle, Connections.');
+  assert.equal(board(null, allTime).footer, 'All games combined: Wordle, Connections, Krillion.');
   assert.equal(board(null, { period: getPeriod('last-week'), start: thisWeek.start }).title, 'Leaderboard: last week');
 });
 
