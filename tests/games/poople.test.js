@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parsePoople, currentPuzzleNumber } from '../../src/games/poople.js';
+import { parsePoople, currentPuzzleNumber, poople } from '../../src/games/poople.js';
 
 // Real share texts (#489 = 2026-12-16).
 const HINT = `Poople #489 12/6 (1 hint)
@@ -126,4 +126,32 @@ test('currentPuzzleNumber uses the UTC date', () => {
   assert.equal(currentPuzzleNumber(new Date('2026-12-16T00:00:00Z')), 489);
   assert.equal(currentPuzzleNumber(new Date('2026-12-16T23:59:59Z')), 489);
   assert.equal(currentPuzzleNumber(new Date('2026-12-15T23:59:59Z')), 488);
+});
+
+test('formatScore', () => {
+  assert.equal(poople.formatScore(parsePoople(PAR)), 'solved at par in 5');
+  assert.equal(poople.formatScore(parsePoople(LIGHT_MODE)), 'solved in 11 (par 6, +5)');
+  assert.equal(poople.formatScore(parsePoople(HINT)), 'solved in 12 (par 6, +6) · 1 hint');
+  assert.equal(poople.formatScore(parsePoople(HINT.replace('1 hint', '2 hints'))), 'solved in 12 (par 6, +6) · 2 hints');
+  assert.equal(poople.formatScore(parsePoople(PAR.replace('5/5', '5/6'))), 'solved in 5 (par 6, 1 under)');
+  assert.equal(poople.formatScore(parsePoople(PAR.replace('5/5\n', '5/5 (1 hint)\n'))), 'solved at par in 5 · 1 hint');
+  assert.equal(poople.formatScore(parsePoople(GAVE_UP)), 'gave up');
+});
+
+test('points: par or better = 6, +1 = 5, +2 = 4, +3/+4 = 3, worse = 2, fail = 1', () => {
+  const points = (score) => poople.points({ solved: score !== null, score, details: { hints: 0 } });
+  assert.deepEqual([-1, 0, 1, 2, 3, 4, 5, 10, null].map(points), [6, 6, 5, 4, 3, 3, 2, 2, 1]);
+});
+
+test('points: each hint costs 1, but a solve never drops below 2', () => {
+  const points = (score, hints) => poople.points({ solved: true, score, details: { hints } });
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map((hints) => points(0, hints)), [6, 5, 4, 3, 2, 2]);
+  assert.equal(points(6, 1), 2, 'your 12/6 with 1 hint');
+  assert.equal(poople.points(parsePoople(PAR)), 6, 'from a parsed result');
+  assert.equal(poople.points(parsePoople(HINT)), 2, 'from a parsed result with a hint');
+});
+
+test('scoreBucket puts each score in one of the scoreKeys rows', () => {
+  assert.deepEqual([-2, 0, 1, 4, 5, 20].map(poople.scoreBucket), ['Par or better', 'Par or better', '+1', '+4', '+5 or more', '+5 or more']);
+  for (let score = -3; score <= 30; score++) assert.ok(poople.scoreKeys.includes(poople.scoreBucket(score)), `${score}`);
 });

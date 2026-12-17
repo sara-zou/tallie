@@ -5,11 +5,13 @@ import { GAMES, getGame, parseAnyGame } from '../../src/games/registry.js';
 const WORDLE = 'Wordle 1,993 3/6\n\n⬜🟨⬜🟩🟨\n🟨⬜⬜🟩🟩\n🟩🟩🟩🟩🟩';
 const CONNECTIONS = 'Connections\nPuzzle #1273\n🟪🟪🟪🟪\n🟦🟦🟦🟦\n🟩🟩🟩🟩\n🟨🟨🟨🟨';
 const KRILLION = 'Krillion #153 🦐\n345\n\n⬛🐟🦑🏮🌟🫧🦑';
+const POOPLE = 'Poople #487 5/5\n⬜🟫⬜⬜\n⬜🟫⬜🟫\n⬜🟫⬜🟫\n⬜🟫⬜🟫\n⬜🟫🟫🟫\n🟫🟫🟫🟫';
 
 test('parseAnyGame recognizes each game', () => {
   assert.equal(parseAnyGame(WORDLE).game, 'wordle');
   assert.equal(parseAnyGame(CONNECTIONS).game, 'connections');
   assert.equal(parseAnyGame(KRILLION).game, 'krillion');
+  assert.equal(parseAnyGame(POOPLE).game, 'poople');
   assert.equal(parseAnyGame('hello everyone'), null);
 });
 
@@ -38,6 +40,7 @@ const SAMPLE_SCORES = {
   wordle: [1, 2, 3, 4, 5, 6],
   connections: [0, 1, 2, 3],
   krillion: [700, 450, 449, 350, 349, 250, 249, 150, 149, 0],
+  poople: [-1, 0, 1, 2, 3, 4, 5, 10], // steps over par, no hints
 };
 
 // Leaderboards add points across games, so every game must use the same scale.

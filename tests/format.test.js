@@ -87,7 +87,7 @@ test("formatStats uses the game's own win wording if it has one (Krillion)", () 
 test('gameNames lists games with commas and "or"', () => {
   assert.equal(gameNames([wordle]), 'Wordle');
   assert.equal(gameNames([wordle, connections]), 'Wordle or Connections');
-  assert.equal(gameNames(), 'Wordle, Connections, or Krillion');
+  assert.equal(gameNames(), 'Wordle, Connections, Krillion, or Poople');
 });
 
 test("formatStats uses the game's distribution title and rows", () => {
@@ -100,7 +100,7 @@ test('submitMessage for each outcome', () => {
   const result = { game: 'wordle', puzzleNumber: 1993, solved: true, score: 4, details: { hardMode: false } };
   assert.equal(
     submitMessage({ status: 'unrecognized' }),
-    "I couldn't find a Wordle, Connections, or Krillion result in that. Paste the full share text from the game.",
+    "I couldn't find a Wordle, Connections, Krillion, or Poople result in that. Paste the full share text from the game.",
   );
   assert.equal(submitMessage({ status: 'future', result }), "Wordle #1,993 isn't out yet.");
   assert.equal(submitMessage({ status: 'duplicate', result }), "You've already recorded Wordle #1,993.");
@@ -123,7 +123,7 @@ test('noStatsMessage for self and others', () => {
 });
 
 test('disclaimer names each publisher once', () => {
-  assert.equal(disclaimer(), '-# Tallie is not affiliated with The New York Times or Krillion.');
+  assert.equal(disclaimer(), '-# Tallie is not affiliated with The New York Times, Krillion, or Poople.');
   assert.equal(disclaimer([{ publisher: 'A' }, { publisher: 'B' }, { publisher: 'A' }]), '-# Tallie is not affiliated with A or B.');
   assert.equal(disclaimer([{ publisher: 'A' }, { publisher: 'B' }, { publisher: 'C' }]), '-# Tallie is not affiliated with A, B, or C.');
 });
@@ -138,9 +138,9 @@ test('playMessage', () => {
 
 test('helpMessage lists games, commands, and the disclaimer', () => {
   const text = helpMessage([{ name: 'ping', description: 'Check that Tallie is online' }]);
-  assert.match(text, /^Tallie tracks your daily puzzle results\. Games: Wordle, Connections, Krillion\./);
+  assert.match(text, /^Tallie tracks your daily puzzle results\. Games: Wordle, Connections, Krillion, Poople\./);
   assert.match(text, /\*\*\/ping\*\*: Check that Tallie is online/);
-  assert.match(text, /-# Tallie is not affiliated with The New York Times or Krillion\.$/);
+  assert.match(text, /-# Tallie is not affiliated with The New York Times, Krillion, or Poople\.$/);
 });
 
 const names = new Map([['a', 'Ada'], ['b', 'Bo'], ['z', 'Zed']]);
@@ -160,7 +160,7 @@ test('formatLeaderboard: one line per player, shared ranks, the asking user afte
     '…',
     '**11.** Zed: 1 point (1 played)',
   ]);
-  assert.equal(footer, 'Nov 30 – Dec 6 (UTC) · All games combined: Wordle, Connections, Krillion.');
+  assert.equal(footer, 'Nov 30 – Dec 6 (UTC) · All games combined: Wordle, Connections, Krillion, Poople.');
 });
 
 test('formatLeaderboard: titles and footers by game and period', () => {
@@ -168,7 +168,7 @@ test('formatLeaderboard: titles and footers by game and period', () => {
   assert.deepEqual(board(wordle, thisWeek), { title: 'Wordle leaderboard: this week', description: '**1.** Ada: 6 points (1 played)', footer: 'Nov 30 – Dec 6 (UTC)' });
   assert.equal(board(wordle, allTime).title, 'Wordle leaderboard: all time');
   assert.equal(board(wordle, allTime).footer, null);
-  assert.equal(board(null, allTime).footer, 'All games combined: Wordle, Connections, Krillion.');
+  assert.equal(board(null, allTime).footer, 'All games combined: Wordle, Connections, Krillion, Poople.');
   assert.equal(board(null, { period: getPeriod('last-week'), start: thisWeek.start }).title, 'Leaderboard: last week');
 });
 

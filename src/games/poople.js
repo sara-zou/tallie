@@ -51,3 +51,36 @@ function buildResult([, number, stepsText, parText, hintsText], rows) {
 function changedSquares(before, after) {
   return before.filter((square, i) => square !== after[i]).length;
 }
+
+const MAX_OVER = 5; // /stats puts 5 or more over par in one row
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** Everything the rest of Tallie needs to know about Poople. */
+export const poople = {
+  id: 'poople', // stored in results.game
+  name: 'Poople',
+  publisher: 'Poople', // for the "not affiliated with" disclaimer; the maker isn't named on the site
+  url: POOPLE_URL,
+  parse: parsePoople,
+  currentPuzzleNumber,
+  // Distribution rows by steps over par, best first. A fail is always 'X'.
+  scoreKeys: ['Par or better', '+1', '+2', '+3', '+4', `+${MAX_OVER} or more`],
+  /** The scoreKeys row a score belongs in: -1 or 0 -> 'Par or better', 2 -> '+2', 9 -> '+5 or more'. */
+  scoreBucket: (score) => (score <= 0 ? 'Par or better' : score >= MAX_OVER ? `+${MAX_OVER} or more` : `+${score}`),
+  distributionTitle: 'Steps over par',
+  /**
+   * Leaderboard points: par or better = 6, +1 = 5, +2 = 4, +3 or +4 = 3, worse = 2. Each hint costs 1,
+   * but a solve never drops below 2. A fail = 1 for playing.
+   */
+  points: ({ solved, score, details }) => {
+    if (!solved) return 1;
+    const base = score <= 0 ? 6 : score <= 2 ? 6 - score : score <= 4 ? 3 : 2;
+    return Math.max(2, base - (details?.hints ?? 0));
+  },
+  /** "solved at par in 5", "solved in 12 (par 6, +6) · 1 hint", "solved in 4 (par 5, 1 under)", or "gave up" */
+  formatScore: ({ solved, score, details: { steps, par, hints } }) => {
+    if (!solved) return 'gave up';
+    const text = score === 0 ? `solved at par in ${steps}` : `solved in ${steps} (par ${par}, ${score > 0 ? `+${score}` : `${-score} under`})`;
+    return hints ? `${text} · ${plural(hints, 'hint')}` : text;
+  },
+};
