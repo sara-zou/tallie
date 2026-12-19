@@ -8,6 +8,7 @@ import {
   formatPuzzle,
   formatStats,
   gameNames,
+  gamesMessage,
   helpMessage,
   noLeaderboardMessage,
   noStatsMessage,
@@ -133,6 +134,19 @@ test('playMessage', () => {
     playMessage(connections),
     "Here's today's Connections. When you're done, paste your result with /submit.\n" +
       '-# Tallie is not affiliated with The New York Times.',
+  );
+});
+
+test('gamesMessage lists each puzzle, then the disclaimer for those games', () => {
+  const text = gamesMessage([
+    { game: wordle, puzzleNumber: 1998 },
+    { game: krillion, puzzleNumber: 156 },
+  ]);
+  assert.equal(
+    text,
+    "**Today's puzzles**\nWordle #1,998\nKrillion #156\n\n" +
+      'Play on the official sites below, then paste your result with /submit.\n' +
+      '-# Tallie is not affiliated with The New York Times or Krillion.',
   );
 });
 

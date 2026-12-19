@@ -11,13 +11,14 @@ import {
   formatLeaderboard,
   formatStats,
   gameNames,
+  gamesMessage,
   helpMessage,
   noLeaderboardMessage,
   noStatsMessage,
   playMessage,
   submitMessage,
 } from './format.js';
-import { GAMES } from './games/registry.js';
+import { GAMES, todaysPuzzles } from './games/registry.js';
 import { PERIODS } from './leaderboard.js';
 import { getLeaderboard, getStats, submitResult } from './service.js';
 
@@ -41,6 +42,18 @@ async function displayNames(guild, ids) {
   return new Map(ids.map((id) => [id, members.get(id)?.displayName ?? `<@${id}>`]));
 }
 
+// "Play X" link buttons to each game's official site. Discord allows 5 buttons per row.
+function playButtons(games) {
+  const rows = [];
+  for (let i = 0; i < games.length; i += 5) {
+    const buttons = games
+      .slice(i, i + 5)
+      .map((game) => new ButtonBuilder().setLabel(`Play ${game.name}`).setStyle(ButtonStyle.Link).setURL(game.url));
+    rows.push(new ActionRowBuilder().addComponents(buttons));
+  }
+  return rows;
+}
+
 const gameChoices = GAMES.map((game) => ({ name: game.name, value: game.id }));
 
 // A link command for one game, e.g. /wordle. One per game in the registry.
@@ -48,11 +61,7 @@ function linkCommand(game) {
   return {
     data: new SlashCommandBuilder().setName(game.id).setDescription(`Get a link to today's ${game.name}`),
     async execute(interaction) {
-      const button = new ButtonBuilder().setLabel(`Play ${game.name}`).setStyle(ButtonStyle.Link).setURL(game.url);
-      await interaction.reply({
-        content: playMessage(game),
-        components: [new ActionRowBuilder().addComponents(button)],
-      });
+      await interaction.reply({ content: playMessage(game), components: playButtons([game]) });
     },
   };
 }
@@ -69,6 +78,12 @@ export const commands = [
     data: new SlashCommandBuilder().setName('ping').setDescription('Check that Tallie is online'),
     async execute(interaction) {
       await interaction.reply('pong');
+    },
+  },
+  {
+    data: new SlashCommandBuilder().setName('games').setDescription("List today's puzzles with links to play them"),
+    async execute(interaction) {
+      await interaction.reply({ content: gamesMessage(todaysPuzzles()), components: playButtons(GAMES) });
     },
   },
   ...GAMES.map(linkCommand),

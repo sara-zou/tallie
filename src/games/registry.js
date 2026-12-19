@@ -13,6 +13,11 @@ export function getGame(id) {
   return byId.get(id);
 }
 
+/** Each game with its current puzzle number: [{ game, puzzleNumber }], in GAMES order. */
+export function todaysPuzzles(now = new Date()) {
+  return GAMES.map((game) => ({ game, puzzleNumber: game.currentPuzzleNumber(now) }));
+}
+
 /** The first result any game recognizes in the text, trying games in GAMES order, or null. */
 export function parseAnyGame(text) {
   for (const game of GAMES) {

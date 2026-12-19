@@ -29,6 +29,13 @@ export function playMessage(game) {
   return `Here's today's ${game.name}. When you're done, paste your result with /submit.\n${disclaimer([game])}`;
 }
 
+/** Reply text for /games. puzzles: [{ game, puzzleNumber }], as todaysPuzzles gives them. */
+export function gamesMessage(puzzles) {
+  const lines = puzzles.map(({ game, puzzleNumber }) => formatPuzzle(game, puzzleNumber));
+  const games = puzzles.map(({ game }) => game);
+  return `**Today's puzzles**\n${lines.join('\n')}\n\nPlay on the official sites below, then paste your result with /submit.\n${disclaimer(games)}`;
+}
+
 /** Reply text for /help. commands: [{ name, description }] */
 export function helpMessage(commands) {
   const lines = commands.map((c) => `**/${c.name}**: ${c.description}`);
