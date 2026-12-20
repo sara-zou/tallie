@@ -1,5 +1,6 @@
 import { Client, Events, GatewayIntentBits, MessageFlags } from 'discord.js';
 import { commands } from './commands.js';
+import { startDailyPosts } from './dailyPost.js';
 
 const byName = new Map(commands.map((c) => [c.data.name, c]));
 
@@ -7,6 +8,7 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 
 client.once(Events.ClientReady, (c) => {
   console.log(`Logged in as ${c.user.tag}`);
+  startDailyPosts(c);
 });
 
 client.on(Events.InteractionCreate, async (interaction) => {

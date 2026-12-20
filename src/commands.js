@@ -10,6 +10,7 @@ import {
   SlashCommandBuilder,
 } from 'discord.js';
 import {
+  dailyPostMessage,
   dailyPostOffMessage,
   dailyPostSavedMessage,
   formatHour,
@@ -28,7 +29,15 @@ import {
 import { GAMES, todaysPuzzles } from './games/registry.js';
 import { PERIODS } from './leaderboard.js';
 import { matchTimezones } from './schedule.js';
-import { getLeaderboard, getSettings, getStats, setDailyPost, submitResult, turnOffDailyPost } from './service.js';
+import {
+  getLeaderboard,
+  getSettings,
+  getStats,
+  previewDailyPost,
+  setDailyPost,
+  submitResult,
+  turnOffDailyPost,
+} from './service.js';
 
 const replyPrivate = (interaction, content) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
 // Public messages name users without pinging them.
@@ -51,7 +60,8 @@ async function displayNames(guild, ids) {
 }
 
 // "Play X" link buttons to each game's official site. Discord allows 5 buttons per row.
-function playButtons(games) {
+// Also used by the daily post.
+export function playButtons(games) {
   const rows = [];
   for (let i = 0; i < games.length; i += 5) {
     const buttons = games
@@ -194,11 +204,20 @@ export const commands = [
           ),
       )
       .addSubcommand((sub) => sub.setName('daily-off').setDescription('Stop the daily post'))
+      .addSubcommand((sub) => sub.setName('daily-preview').setDescription('See what the daily post looks like right now (only you see it)'))
       .addSubcommand((sub) => sub.setName('show').setDescription("Show this server's settings")),
     async execute(interaction) {
       const { options, guildId } = interaction;
       const subcommand = options.getSubcommand();
       if (subcommand === 'show') return replyPrivate(interaction, settingsMessage(getSettings(guildId)));
+      if (subcommand === 'daily-preview') {
+        const { date, puzzles } = previewDailyPost(guildId);
+        return interaction.reply({
+          content: dailyPostMessage(date, puzzles),
+          components: playButtons(puzzles.map(({ game }) => game)),
+          flags: MessageFlags.Ephemeral,
+        });
+      }
       if (subcommand === 'daily-off') {
         turnOffDailyPost(guildId);
         return replyPrivate(interaction, dailyPostOffMessage());
@@ -211,7 +230,7 @@ export const commands = [
         timezone: options.getString('timezone'),
       });
       if (outcome.status === 'invalid-timezone') return replyPrivate(interaction, invalidTimezoneMessage(outcome.timezone));
-      await replyPrivate(interaction, dailyPostSavedMessage(outcome.settings, canPostIn(channel, interaction.client)));
+      await replyPrivate(interaction, dailyPostSavedMessage(outcome, canPostIn(channel, interaction.client)));
     },
     // Suggestions for the timezone option as the user types.
     async autocomplete(interaction) {

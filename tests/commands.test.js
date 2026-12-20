@@ -46,3 +46,8 @@ test('/settings daily offers every hour 0-23 and autocompletes the timezone', ()
   assert.equal(daily.options.find((o) => o.name === 'timezone').autocomplete, true);
   assert.equal(typeof command.autocomplete, 'function');
 });
+
+test('/settings has daily, daily-off, daily-preview, and show', () => {
+  const json = commands.find((c) => c.data.name === 'settings').data.toJSON();
+  assert.deepEqual(json.options.map((o) => o.name).sort(), ['daily', 'daily-off', 'daily-preview', 'show']);
+});

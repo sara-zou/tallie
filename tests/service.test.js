@@ -3,9 +3,17 @@ import assert from 'node:assert/strict';
 
 process.env.DATABASE_PATH = ':memory:'; // db.js opens lazily, so this applies before the first query
 
-const { getLeaderboard, getSettings, getStats, setDailyPost, submitResult, turnOffDailyPost } = await import(
-  '../src/service.js'
-);
+const {
+  getDueDailyPosts,
+  getLeaderboard,
+  getSettings,
+  getStats,
+  markDailyPosted,
+  previewDailyPost,
+  setDailyPost,
+  submitResult,
+  turnOffDailyPost,
+} = await import('../src/service.js');
 const { currentPuzzleNumber } = await import('../src/games/wordle.js');
 const connections = await import('../src/games/connections.js');
 const krillion = await import('../src/games/krillion.js');
@@ -173,29 +181,76 @@ test('settings: defaults before anything is set', () => {
   assert.deepEqual(getSettings('s0'), { dailyChannelId: null, dailyHour: 9, timezone: 'UTC', lastPostedDate: null });
 });
 
-test('setDailyPost: hour and timezone default, then keep their saved values when left out', () => {
-  assert.deepEqual(setDailyPost('s1', { channelId: 'c1' }).settings, {
-    dailyChannelId: 'c1', dailyHour: 9, timezone: 'UTC', lastPostedDate: null,
-  });
-  setDailyPost('s1', { channelId: 'c1', hour: 20, timezone: 'america/new_york' });
-  assert.deepEqual(getSettings('s1'), { dailyChannelId: 'c1', dailyHour: 20, timezone: 'America/New_York', lastPostedDate: null });
+// 03:00 UTC on Dec 19: 22:00 on Dec 18 in New York, 12:00 on Dec 19 in Tokyo.
+const NIGHT = new Date('2026-12-19T03:00:00Z');
+const at = (iso) => new Date(iso);
+const saved = (guildId) => {
+  const { dailyChannelId, dailyHour, timezone } = getSettings(guildId);
+  return { dailyChannelId, dailyHour, timezone };
+};
 
-  setDailyPost('s1', { channelId: 'c2', hour: 0 }); // hour 0 (midnight) isn't treated as "left out"
-  assert.deepEqual(getSettings('s1'), { dailyChannelId: 'c2', dailyHour: 0, timezone: 'America/New_York', lastPostedDate: null });
+test('setDailyPost: hour and timezone default, then keep their saved values when left out', () => {
+  setDailyPost('s1', { channelId: 'c1' }, NIGHT);
+  assert.deepEqual(saved('s1'), { dailyChannelId: 'c1', dailyHour: 9, timezone: 'UTC' });
+  setDailyPost('s1', { channelId: 'c1', hour: 20, timezone: 'america/new_york' }, NIGHT);
+  assert.deepEqual(saved('s1'), { dailyChannelId: 'c1', dailyHour: 20, timezone: 'America/New_York' });
+  setDailyPost('s1', { channelId: 'c2', hour: 0 }, NIGHT); // hour 0 (midnight) isn't treated as "left out"
+  assert.deepEqual(saved('s1'), { dailyChannelId: 'c2', dailyHour: 0, timezone: 'America/New_York' });
 });
 
 test('setDailyPost rejects an unknown timezone and changes nothing', () => {
-  setDailyPost('s2', { channelId: 'c1', hour: 7, timezone: 'Europe/London' });
-  assert.deepEqual(setDailyPost('s2', { channelId: 'c9', hour: 8, timezone: 'Mars/Olympus' }), {
+  setDailyPost('s2', { channelId: 'c1', hour: 7, timezone: 'Europe/London' }, NIGHT);
+  assert.deepEqual(setDailyPost('s2', { channelId: 'c9', hour: 8, timezone: 'Mars/Olympus' }, NIGHT), {
     status: 'invalid-timezone', timezone: 'Mars/Olympus',
   });
-  assert.deepEqual(getSettings('s2'), { dailyChannelId: 'c1', dailyHour: 7, timezone: 'Europe/London', lastPostedDate: null });
+  assert.deepEqual(saved('s2'), { dailyChannelId: 'c1', dailyHour: 7, timezone: 'Europe/London' });
 });
 
 test('turnOffDailyPost clears the channel and keeps hour and timezone', () => {
-  setDailyPost('s3', { channelId: 'c1', hour: 6, timezone: 'Asia/Tokyo' });
+  setDailyPost('s3', { channelId: 'c1', hour: 6, timezone: 'Asia/Tokyo' }, NIGHT);
   turnOffDailyPost('s3');
-  assert.deepEqual(getSettings('s3'), { dailyChannelId: null, dailyHour: 6, timezone: 'Asia/Tokyo', lastPostedDate: null });
-  setDailyPost('s3', { channelId: 'c2' });
+  assert.deepEqual(saved('s3'), { dailyChannelId: null, dailyHour: 6, timezone: 'Asia/Tokyo' });
+  setDailyPost('s3', { channelId: 'c2' }, NIGHT);
   assert.equal(getSettings('s3').dailyHour, 6, 'turning it back on remembers the hour');
+});
+
+test('setDailyPost: the first post is today if the hour is still ahead, tomorrow if it has passed', () => {
+  assert.equal(setDailyPost('f1', { channelId: 'c', hour: 9 }, at('2026-12-19T08:59:00Z')).firstPost, 'today');
+  assert.equal(setDailyPost('f2', { channelId: 'c', hour: 9 }, at('2026-12-19T09:00:00Z')).firstPost, 'tomorrow');
+  assert.deepEqual(getDueDailyPosts(at('2026-12-19T09:30:00Z')).filter((p) => p.guildId === 'f2'), [], 'not posted today');
+  assert.equal(getDueDailyPosts(at('2026-12-20T09:00:00Z')).filter((p) => p.guildId === 'f2').length, 1, 'posted tomorrow');
+});
+
+test('getDueDailyPosts: due once the hour comes on the server clock, then not again that day', () => {
+  setDailyPost('d1', { channelId: 'chan', hour: 9, timezone: 'Asia/Tokyo' }, at('2026-12-19T15:00:00Z')); // 00:00 Dec 20 Tokyo
+  const dueFor = (iso) => getDueDailyPosts(at(iso)).filter((p) => p.guildId === 'd1');
+
+  assert.deepEqual(dueFor('2026-12-19T23:59:00Z'), [], '08:59 in Tokyo');
+  const [post] = dueFor('2026-12-20T00:00:00Z'); // 09:00 in Tokyo
+  assert.equal(post.channelId, 'chan');
+  assert.equal(post.date, '2026-12-20');
+  assert.equal(post.puzzles[0].game.id, 'wordle');
+  assert.equal(post.puzzles[0].puzzleNumber, 2010, "Tokyo's date, though it's still Dec 19 in UTC");
+
+  markDailyPosted('d1', post.date);
+  assert.deepEqual(dueFor('2026-12-20T05:00:00Z'), [], 'already posted today');
+  assert.equal(dueFor('2026-12-21T00:00:00Z').length, 1, 'due again the next day');
+});
+
+test('getDueDailyPosts: force posts to every server with the post on, and skips ones turned off', () => {
+  setDailyPost('d2', { channelId: 'c', hour: 23 }, NIGHT);
+  setDailyPost('d3', { channelId: 'c', hour: 23 }, NIGHT);
+  turnOffDailyPost('d3');
+  const ids = (posts) => posts.map((p) => p.guildId);
+  assert.ok(!ids(getDueDailyPosts(NIGHT)).includes('d2'));
+  assert.ok(ids(getDueDailyPosts(NIGHT, { force: true })).includes('d2'));
+  assert.ok(!ids(getDueDailyPosts(NIGHT, { force: true })).includes('d3'));
+});
+
+test('previewDailyPost uses the server timezone and does not count as posting', () => {
+  setDailyPost('p1', { channelId: 'c', hour: 9, timezone: 'America/New_York' }, at('2026-12-19T12:00:00Z'));
+  const { date, puzzles } = previewDailyPost('p1', NIGHT);
+  assert.equal(date, '2026-12-18', 'still Dec 18 in New York');
+  assert.equal(puzzles[0].puzzleNumber, 2008);
+  assert.equal(getSettings('p1').lastPostedDate, null);
 });

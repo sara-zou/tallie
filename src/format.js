@@ -30,10 +30,25 @@ export function playMessage(game) {
 }
 
 /** Reply text for /games. puzzles: [{ game, puzzleNumber }], as todaysPuzzles gives them. */
-export function gamesMessage(puzzles) {
+export function gamesMessage(puzzles, title = "**Today's puzzles**") {
   const lines = puzzles.map(({ game, puzzleNumber }) => formatPuzzle(game, puzzleNumber));
   const games = puzzles.map(({ game }) => game);
-  return `**Today's puzzles**\n${lines.join('\n')}\n\nPlay on the official sites below, then paste your result with /submit.\n${disclaimer(games)}`;
+  return `${title}\n${lines.join('\n')}\n\nPlay on the official sites below, then paste your result with /submit.\n${disclaimer(games)}`;
+}
+
+/** "Saturday, Dec 19" for a 'YYYY-MM-DD' date. */
+export function formatDay(date) {
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
+/** The daily post. date: 'YYYY-MM-DD' on the server's clock. puzzles: [{ game, puzzleNumber }] for that date. */
+export function dailyPostMessage(date, puzzles) {
+  return gamesMessage(puzzles, `**${formatDay(date)}**: today's puzzles`);
 }
 
 /** Reply text for /help. commands: [{ name, description }] */
@@ -136,11 +151,14 @@ export function settingsMessage(settings) {
   return `**Daily post:** ${daily}\n**Timezone:** ${settings.timezone}`;
 }
 
-/** Reply after /settings daily. canPost: false if Tallie can't send messages in the channel. */
-export function dailyPostSavedMessage(settings, canPost = true) {
-  const text = `Daily post is on: ${dailyPostLine(settings)}.`;
+/**
+ * Reply after /settings daily. { settings, firstPost }: from setDailyPost.
+ * canPost: false if Tallie can't send messages in the channel.
+ */
+export function dailyPostSavedMessage({ settings, firstPost }, canPost = true) {
+  const text = `Daily post is on: ${dailyPostLine(settings)}. First post: ${firstPost}.`;
   if (canPost) return text;
-  return `${text}\n⚠️ I can't send messages in <#${settings.dailyChannelId}>. Give me the View Channel and Send Messages permissions there, or the post won't go out.`;
+  return `${text}\nI can't send messages in <#${settings.dailyChannelId}>. Give me the View Channel and Send Messages permissions there, or the post won't go out.`;
 }
 
 /** Reply when /settings daily gets a timezone that doesn't exist. */

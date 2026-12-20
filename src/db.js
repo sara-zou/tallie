@@ -13,6 +13,8 @@ let selectGuildResults;
 let selectGuildSettings;
 let upsertDailyPost;
 let clearDailyChannel;
+let selectDailyPostGuilds;
+let updateLastPosted;
 
 // Opened on first use, so scripts that only import commands (like deploy-commands) don't create the file.
 function open() {
@@ -98,6 +100,15 @@ function open() {
   clearDailyChannel = db.prepare(`
     UPDATE guild_settings SET daily_channel_id = NULL WHERE guild_id = ?
   `);
+  selectDailyPostGuilds = db.prepare(`
+    SELECT guild_id AS guildId, daily_channel_id AS dailyChannelId, daily_hour AS dailyHour, timezone,
+      last_posted_date AS lastPostedDate
+    FROM guild_settings
+    WHERE daily_channel_id IS NOT NULL
+  `);
+  updateLastPosted = db.prepare(`
+    UPDATE guild_settings SET last_posted_date = ? WHERE guild_id = ?
+  `);
 }
 
 const toResult = (row) => ({ ...row, solved: row.solved === 1, details: row.details ? JSON.parse(row.details) : null });
@@ -160,4 +171,16 @@ export function saveDailyPost(guildId, { dailyChannelId, dailyHour, timezone }) 
 export function disableDailyPost(guildId) {
   open();
   clearDailyChannel.run(guildId);
+}
+
+/** Every server with the daily post on: [{ guildId, dailyChannelId, dailyHour, timezone, lastPostedDate }]. */
+export function getDailyPostGuilds() {
+  open();
+  return selectDailyPostGuilds.all();
+}
+
+/** Record that a server's daily post for `date` ('YYYY-MM-DD' in its timezone) is done. */
+export function setLastPostedDate(guildId, date) {
+  open();
+  updateLastPosted.run(date, guildId);
 }

@@ -1,9 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  dailyPostMessage,
   dailyPostOffMessage,
   dailyPostSavedMessage,
   disclaimer,
+  formatDay,
   formatDistribution,
   formatHour,
   formatLeaderboard,
@@ -225,11 +227,30 @@ test('settingsMessage shows the daily post on or off, and the timezone', () => {
 });
 
 test('dailyPostSavedMessage warns when Tallie cannot post in the channel', () => {
-  assert.equal(dailyPostSavedMessage(dailyOn), 'Daily post is on: <#123> every day at 9:00 (9am), America/New_York time.');
-  assert.match(dailyPostSavedMessage(dailyOn, false), /\n⚠️ I can't send messages in <#123>\./);
+  const outcome = { settings: dailyOn, firstPost: 'tomorrow' };
+  assert.equal(
+    dailyPostSavedMessage(outcome),
+    'Daily post is on: <#123> every day at 9:00 (9am), America/New_York time. First post: tomorrow.',
+  );
+  assert.match(dailyPostSavedMessage(outcome, false), /\n⚠️ I can't send messages in <#123>\./);
 });
 
 test('settings error and off messages', () => {
   assert.match(invalidTimezoneMessage('Mars/Olympus'), /^`Mars\/Olympus` isn't a timezone I know\./);
   assert.match(dailyPostOffMessage(), /^Daily post is off\./);
+});
+
+test('formatDay', () => {
+  assert.equal(formatDay('2026-12-19'), 'Saturday, Dec 19');
+  assert.equal(formatDay('2027-01-01'), 'Friday, Jan 1');
+});
+
+test('dailyPostMessage: dated title, then the same list as /games', () => {
+  const puzzles = [{ game: wordle, puzzleNumber: 2009 }];
+  assert.equal(
+    dailyPostMessage('2026-12-19', puzzles),
+    "🗓️ **Saturday, Dec 19**: today's puzzles\nWordle #2,009\n\n" +
+      'Play on the official sites below, then paste your result with /submit.\n' +
+      '-# Tallie is not affiliated with The New York Times.',
+  );
 });
