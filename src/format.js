@@ -120,3 +120,35 @@ export function noLeaderboardMessage({ game, period }) {
   const when = period.weeksAgo === null ? 'yet' : period.name.toLowerCase();
   return `Nobody here has recorded ${game ? `a ${game.name} result` : 'a result'} ${when}. Use /submit to get on the board.`;
 }
+
+/** "9:00 (9am)", "0:00 (midnight)", "12:00 (noon)", "17:00 (5pm)" */
+export function formatHour(hour) {
+  const words = hour === 0 ? 'midnight' : hour === 12 ? 'noon' : `${hour % 12}${hour < 12 ? 'am' : 'pm'}`;
+  return `${hour}:00 (${words})`;
+}
+
+const dailyPostLine = ({ dailyChannelId, dailyHour, timezone }) =>
+  `<#${dailyChannelId}> every day at ${formatHour(dailyHour)}, ${timezone} time`;
+
+/** Reply text for /settings show. settings: from getSettings. */
+export function settingsMessage(settings) {
+  const daily = settings.dailyChannelId ? dailyPostLine(settings) : 'off. Turn it on with /settings daily.';
+  return `**Daily post:** ${daily}\n**Timezone:** ${settings.timezone}`;
+}
+
+/** Reply after /settings daily. canPost: false if Tallie can't send messages in the channel. */
+export function dailyPostSavedMessage(settings, canPost = true) {
+  const text = `Daily post is on: ${dailyPostLine(settings)}.`;
+  if (canPost) return text;
+  return `${text}\n⚠️ I can't send messages in <#${settings.dailyChannelId}>. Give me the View Channel and Send Messages permissions there, or the post won't go out.`;
+}
+
+/** Reply when /settings daily gets a timezone that doesn't exist. */
+export function invalidTimezoneMessage(timezone) {
+  return `\`${timezone}\` isn't a timezone I know. Pick one from the suggestions as you type, like \`America/New_York\` or \`Europe/London\`.`;
+}
+
+/** Reply after /settings daily-off. */
+export function dailyPostOffMessage() {
+  return 'Daily post is off. Your hour and timezone are saved for when you turn it back on.';
+}

@@ -10,6 +10,13 @@ client.once(Events.ClientReady, (c) => {
 });
 
 client.on(Events.InteractionCreate, async (interaction) => {
+  if (interaction.isAutocomplete()) {
+    // Suggestions while someone types an option. Failures are only logged: there's nowhere to show them.
+    await byName.get(interaction.commandName)?.autocomplete?.(interaction).catch((error) => {
+      console.error(`Error in /${interaction.commandName} autocomplete:`, error);
+    });
+    return;
+  }
   if (!interaction.isChatInputCommand()) return;
 
   const command = byName.get(interaction.commandName);

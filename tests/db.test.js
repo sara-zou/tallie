@@ -27,7 +27,7 @@ raw.exec(`
 `);
 
 process.env.DATABASE_PATH = path;
-const { addUserGuild } = await import('../src/db.js');
+const { addUserGuild, disableDailyPost, getGuildSettings, saveDailyPost } = await import('../src/db.js');
 const { submitResult } = await import('../src/service.js');
 const { currentPuzzleNumber } = await import('../src/games/wordle.js');
 
@@ -53,4 +53,25 @@ test('any /submit in a server adds the user to it, even when nothing is recorded
   assert.equal(submitResult(share, 's1', 'gB').status, 'duplicate', 'same result, another server');
   assert.equal(submitResult('hello', 's1', 'gC').status, 'unrecognized');
   assert.deepEqual(guildsOf('s1'), ['gA', 'gB', 'gC']);
+});
+
+test('guild settings: none until saved, then saved, overwritten, and turned off', () => {
+  assert.equal(getGuildSettings('gS'), null);
+  saveDailyPost('gS', { dailyChannelId: 'c1', dailyHour: 9, timezone: 'UTC' });
+  assert.deepEqual(getGuildSettings('gS'), { dailyChannelId: 'c1', dailyHour: 9, timezone: 'UTC', lastPostedDate: null });
+
+  saveDailyPost('gS', { dailyChannelId: 'c2', dailyHour: 18, timezone: 'Asia/Tokyo' });
+  assert.deepEqual(getGuildSettings('gS'), { dailyChannelId: 'c2', dailyHour: 18, timezone: 'Asia/Tokyo', lastPostedDate: null });
+
+  disableDailyPost('gS');
+  assert.deepEqual(getGuildSettings('gS'), { dailyChannelId: null, dailyHour: 18, timezone: 'Asia/Tokyo', lastPostedDate: null });
+  disableDailyPost('gNever'); // a server with no settings: nothing to turn off
+  assert.equal(getGuildSettings('gNever'), null);
+});
+
+test('saving the daily post keeps last_posted_date', () => {
+  saveDailyPost('gP', { dailyChannelId: 'c1', dailyHour: 9, timezone: 'UTC' });
+  raw.prepare("UPDATE guild_settings SET last_posted_date = '2026-12-18' WHERE guild_id = 'gP'").run();
+  saveDailyPost('gP', { dailyChannelId: 'c1', dailyHour: 10, timezone: 'UTC' });
+  assert.equal(getGuildSettings('gP').lastPostedDate, '2026-12-18');
 });

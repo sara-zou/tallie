@@ -37,3 +37,12 @@ test('/leaderboard offers every period, this week first', () => {
   const choices = json.options.find((o) => o.name === 'period').choices.map((c) => c.value);
   assert.deepEqual(choices, ['this-week', 'last-week', 'all-time']);
 });
+
+test('/settings daily offers every hour 0-23 and autocompletes the timezone', () => {
+  const command = commands.find((c) => c.data.name === 'settings');
+  const daily = command.data.toJSON().options.find((o) => o.name === 'daily');
+  const hours = daily.options.find((o) => o.name === 'hour').choices.map((c) => c.value);
+  assert.deepEqual(hours, Array.from({ length: 24 }, (_, hour) => hour));
+  assert.equal(daily.options.find((o) => o.name === 'timezone').autocomplete, true);
+  assert.equal(typeof command.autocomplete, 'function');
+});

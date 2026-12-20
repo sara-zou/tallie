@@ -10,6 +10,9 @@ let selectResults;
 let selectLatestGame;
 let insertUserGuild;
 let selectGuildResults;
+let selectGuildSettings;
+let upsertDailyPost;
+let clearDailyChannel;
 
 // Opened on first use, so scripts that only import commands (like deploy-commands) don't create the file.
 function open() {
@@ -43,6 +46,15 @@ function open() {
     -- Fill in from results submitted before user_guilds existed. Adds nothing once they're all in.
     INSERT OR IGNORE INTO user_guilds (user_id, guild_id)
     SELECT DISTINCT user_id, guild_id FROM results WHERE guild_id IS NOT NULL;
+
+    -- How each server has set Tallie up. A row exists only once a server changes a setting.
+    CREATE TABLE IF NOT EXISTS guild_settings (
+      guild_id         TEXT PRIMARY KEY,
+      daily_channel_id TEXT,                         -- null: daily post off
+      daily_hour       INTEGER NOT NULL,             -- 0-23, in timezone
+      timezone         TEXT    NOT NULL,             -- IANA name, e.g. America/New_York
+      last_posted_date TEXT                          -- YYYY-MM-DD in timezone, so a day posts once
+    );
   `);
   insertResult = db.prepare(`
     INSERT INTO results (user_id, game, puzzle_number, solved, score, details, guild_id)
@@ -69,6 +81,22 @@ function open() {
     FROM results r
     JOIN user_guilds ug ON ug.user_id = r.user_id AND ug.guild_id = @guildId
     WHERE r.game = @game AND (@from IS NULL OR r.puzzle_number BETWEEN @from AND @to)
+  `);
+  selectGuildSettings = db.prepare(`
+    SELECT daily_channel_id AS dailyChannelId, daily_hour AS dailyHour, timezone, last_posted_date AS lastPostedDate
+    FROM guild_settings
+    WHERE guild_id = ?
+  `);
+  upsertDailyPost = db.prepare(`
+    INSERT INTO guild_settings (guild_id, daily_channel_id, daily_hour, timezone)
+    VALUES (@guildId, @dailyChannelId, @dailyHour, @timezone)
+    ON CONFLICT (guild_id) DO UPDATE SET
+      daily_channel_id = excluded.daily_channel_id,
+      daily_hour = excluded.daily_hour,
+      timezone = excluded.timezone
+  `);
+  clearDailyChannel = db.prepare(`
+    UPDATE guild_settings SET daily_channel_id = NULL WHERE guild_id = ?
   `);
 }
 
@@ -114,4 +142,22 @@ export function addUserGuild(userId, guildId) {
 export function getGuildResults(guildId, game, from = null, to = null) {
   open();
   return selectGuildResults.all({ guildId, game, from, to }).map(toResult);
+}
+
+/** A server's settings: { dailyChannelId, dailyHour, timezone, lastPostedDate }, or null if it has never set any. */
+export function getGuildSettings(guildId) {
+  open();
+  return selectGuildSettings.get(guildId) ?? null;
+}
+
+/** Turn on (or change) a server's daily post. Keeps lastPostedDate. */
+export function saveDailyPost(guildId, { dailyChannelId, dailyHour, timezone }) {
+  open();
+  upsertDailyPost.run({ guildId, dailyChannelId, dailyHour, timezone });
+}
+
+/** Turn off a server's daily post, keeping its hour and timezone for next time. */
+export function disableDailyPost(guildId) {
+  open();
+  clearDailyChannel.run(guildId);
 }

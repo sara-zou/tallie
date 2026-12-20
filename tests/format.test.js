@@ -1,8 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  dailyPostOffMessage,
+  dailyPostSavedMessage,
   disclaimer,
   formatDistribution,
+  formatHour,
   formatLeaderboard,
   formatWeek,
   formatPuzzle,
@@ -10,9 +13,11 @@ import {
   gameNames,
   gamesMessage,
   helpMessage,
+  invalidTimezoneMessage,
   noLeaderboardMessage,
   noStatsMessage,
   playMessage,
+  settingsMessage,
   submitMessage,
 } from '../src/format.js';
 import { connections } from '../src/games/connections.js';
@@ -196,4 +201,35 @@ test('noLeaderboardMessage names the game and period', () => {
   assert.equal(message(wordle, 'last-week'), 'Nobody here has recorded a Wordle result last week. Use /submit to get on the board.');
   assert.equal(message(null, 'this-week'), 'Nobody here has recorded a result this week. Use /submit to get on the board.');
   assert.equal(message(null, 'all-time'), 'Nobody here has recorded a result yet. Use /submit to get on the board.');
+});
+
+test('formatHour gives the 24-hour time and a friendly word', () => {
+  assert.equal(formatHour(0), '0:00 (midnight)');
+  assert.equal(formatHour(9), '9:00 (9am)');
+  assert.equal(formatHour(12), '12:00 (noon)');
+  assert.equal(formatHour(17), '17:00 (5pm)');
+  assert.equal(formatHour(23), '23:00 (11pm)');
+});
+
+const dailyOn = { dailyChannelId: '123', dailyHour: 9, timezone: 'America/New_York', lastPostedDate: null };
+
+test('settingsMessage shows the daily post on or off, and the timezone', () => {
+  assert.equal(
+    settingsMessage(dailyOn),
+    '**Daily post:** <#123> every day at 9:00 (9am), America/New_York time\n**Timezone:** America/New_York',
+  );
+  assert.equal(
+    settingsMessage({ ...dailyOn, dailyChannelId: null }),
+    '**Daily post:** off. Turn it on with /settings daily.\n**Timezone:** America/New_York',
+  );
+});
+
+test('dailyPostSavedMessage warns when Tallie cannot post in the channel', () => {
+  assert.equal(dailyPostSavedMessage(dailyOn), 'Daily post is on: <#123> every day at 9:00 (9am), America/New_York time.');
+  assert.match(dailyPostSavedMessage(dailyOn, false), /\n⚠️ I can't send messages in <#123>\./);
+});
+
+test('settings error and off messages', () => {
+  assert.match(invalidTimezoneMessage('Mars/Olympus'), /^`Mars\/Olympus` isn't a timezone I know\./);
+  assert.match(dailyPostOffMessage(), /^Daily post is off\./);
 });

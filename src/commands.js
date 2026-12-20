@@ -2,12 +2,17 @@ import {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  ChannelType,
   EmbedBuilder,
   InteractionContextType,
   MessageFlags,
+  PermissionFlagsBits,
   SlashCommandBuilder,
 } from 'discord.js';
 import {
+  dailyPostOffMessage,
+  dailyPostSavedMessage,
+  formatHour,
   formatLeaderboard,
   formatStats,
   gameNames,
@@ -15,12 +20,15 @@ import {
   helpMessage,
   noLeaderboardMessage,
   noStatsMessage,
+  invalidTimezoneMessage,
   playMessage,
+  settingsMessage,
   submitMessage,
 } from './format.js';
 import { GAMES, todaysPuzzles } from './games/registry.js';
 import { PERIODS } from './leaderboard.js';
-import { getLeaderboard, getStats, submitResult } from './service.js';
+import { matchTimezones } from './schedule.js';
+import { getLeaderboard, getSettings, getStats, setDailyPost, submitResult, turnOffDailyPost } from './service.js';
 
 const replyPrivate = (interaction, content) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
 // Public messages name users without pinging them.
@@ -52,6 +60,12 @@ function playButtons(games) {
     rows.push(new ActionRowBuilder().addComponents(buttons));
   }
   return rows;
+}
+
+// Whether Tallie can post in a channel. Assumes yes if Discord didn't send enough to check.
+function canPostIn(channel, client) {
+  const permissions = channel.permissionsFor?.(client.user);
+  return !permissions || permissions.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages]);
 }
 
 const gameChoices = GAMES.map((game) => ({ name: game.name, value: game.id }));
@@ -147,6 +161,62 @@ export const commands = [
       const embed = new EmbedBuilder().setTitle(title).setDescription(description);
       if (footer) embed.setFooter({ text: footer });
       await interaction.reply({ embeds: [embed] });
+    },
+  },
+  {
+    data: new SlashCommandBuilder()
+      .setName('settings')
+      .setDescription("Set up Tallie for this server (needs Manage Server)")
+      .setContexts(InteractionContextType.Guild)
+      .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild) // server admins can change who sees it
+      .addSubcommand((sub) =>
+        sub
+          .setName('daily')
+          .setDescription("Post today's puzzles in a channel every day")
+          .addChannelOption((option) =>
+            option
+              .setName('channel')
+              .setDescription('Where to post')
+              .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
+              .setRequired(true),
+          )
+          .addIntegerOption((option) =>
+            option
+              .setName('hour')
+              .setDescription('What time to post (default: 9:00, or the hour you set before)')
+              .addChoices(...Array.from({ length: 24 }, (_, hour) => ({ name: formatHour(hour), value: hour }))),
+          )
+          .addStringOption((option) =>
+            option
+              .setName('timezone')
+              .setDescription('Your timezone, e.g. America/New_York (default: UTC, or the one you set before)')
+              .setAutocomplete(true),
+          ),
+      )
+      .addSubcommand((sub) => sub.setName('daily-off').setDescription('Stop the daily post'))
+      .addSubcommand((sub) => sub.setName('show').setDescription("Show this server's settings")),
+    async execute(interaction) {
+      const { options, guildId } = interaction;
+      const subcommand = options.getSubcommand();
+      if (subcommand === 'show') return replyPrivate(interaction, settingsMessage(getSettings(guildId)));
+      if (subcommand === 'daily-off') {
+        turnOffDailyPost(guildId);
+        return replyPrivate(interaction, dailyPostOffMessage());
+      }
+
+      const channel = options.getChannel('channel', true);
+      const outcome = setDailyPost(guildId, {
+        channelId: channel.id,
+        hour: options.getInteger('hour'),
+        timezone: options.getString('timezone'),
+      });
+      if (outcome.status === 'invalid-timezone') return replyPrivate(interaction, invalidTimezoneMessage(outcome.timezone));
+      await replyPrivate(interaction, dailyPostSavedMessage(outcome.settings, canPostIn(channel, interaction.client)));
+    },
+    // Suggestions for the timezone option as the user types.
+    async autocomplete(interaction) {
+      const matches = matchTimezones(interaction.options.getFocused());
+      await interaction.respond(matches.map((tz) => ({ name: tz, value: tz })));
     },
   },
 ];

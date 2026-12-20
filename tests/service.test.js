@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 
 process.env.DATABASE_PATH = ':memory:'; // db.js opens lazily, so this applies before the first query
 
-const { getLeaderboard, getStats, submitResult } = await import('../src/service.js');
+const { getLeaderboard, getSettings, getStats, setDailyPost, submitResult, turnOffDailyPost } = await import(
+  '../src/service.js'
+);
 const { currentPuzzleNumber } = await import('../src/games/wordle.js');
 const connections = await import('../src/games/connections.js');
 const krillion = await import('../src/games/krillion.js');
@@ -165,4 +167,35 @@ test('getLeaderboard: periods go by puzzle number, defaulting to this week', () 
   assert.equal(board.period.id, 'this-week');
   assert.equal(board.start.getTime(), weekStart(0).getTime());
   assert.equal(getLeaderboard('lb4', 'P1', null, 'all-time').start, null);
+});
+
+test('settings: defaults before anything is set', () => {
+  assert.deepEqual(getSettings('s0'), { dailyChannelId: null, dailyHour: 9, timezone: 'UTC', lastPostedDate: null });
+});
+
+test('setDailyPost: hour and timezone default, then keep their saved values when left out', () => {
+  assert.deepEqual(setDailyPost('s1', { channelId: 'c1' }).settings, {
+    dailyChannelId: 'c1', dailyHour: 9, timezone: 'UTC', lastPostedDate: null,
+  });
+  setDailyPost('s1', { channelId: 'c1', hour: 20, timezone: 'america/new_york' });
+  assert.deepEqual(getSettings('s1'), { dailyChannelId: 'c1', dailyHour: 20, timezone: 'America/New_York', lastPostedDate: null });
+
+  setDailyPost('s1', { channelId: 'c2', hour: 0 }); // hour 0 (midnight) isn't treated as "left out"
+  assert.deepEqual(getSettings('s1'), { dailyChannelId: 'c2', dailyHour: 0, timezone: 'America/New_York', lastPostedDate: null });
+});
+
+test('setDailyPost rejects an unknown timezone and changes nothing', () => {
+  setDailyPost('s2', { channelId: 'c1', hour: 7, timezone: 'Europe/London' });
+  assert.deepEqual(setDailyPost('s2', { channelId: 'c9', hour: 8, timezone: 'Mars/Olympus' }), {
+    status: 'invalid-timezone', timezone: 'Mars/Olympus',
+  });
+  assert.deepEqual(getSettings('s2'), { dailyChannelId: 'c1', dailyHour: 7, timezone: 'Europe/London', lastPostedDate: null });
+});
+
+test('turnOffDailyPost clears the channel and keeps hour and timezone', () => {
+  setDailyPost('s3', { channelId: 'c1', hour: 6, timezone: 'Asia/Tokyo' });
+  turnOffDailyPost('s3');
+  assert.deepEqual(getSettings('s3'), { dailyChannelId: null, dailyHour: 6, timezone: 'Asia/Tokyo', lastPostedDate: null });
+  setDailyPost('s3', { channelId: 'c2' });
+  assert.equal(getSettings('s3').dailyHour, 6, 'turning it back on remembers the hour');
 });
