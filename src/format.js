@@ -29,11 +29,13 @@ export function playMessage(game) {
   return `Here's today's ${game.name}. When you're done, paste your result with /submit.\n${disclaimer([game])}`;
 }
 
+const PLAY_LINE = 'Play on the official sites below, then paste your result with /submit.';
+const puzzleLines = (puzzles) => puzzles.map(({ game, puzzleNumber }) => formatPuzzle(game, puzzleNumber)).join('\n');
+
 /** Reply text for /games. puzzles: [{ game, puzzleNumber }], as todaysPuzzles gives them. */
-export function gamesMessage(puzzles, title = "**Today's puzzles**") {
-  const lines = puzzles.map(({ game, puzzleNumber }) => formatPuzzle(game, puzzleNumber));
+export function gamesMessage(puzzles) {
   const games = puzzles.map(({ game }) => game);
-  return `${title}\n${lines.join('\n')}\n\nPlay on the official sites below, then paste your result with /submit.\n${disclaimer(games)}`;
+  return `**Today's puzzles**\n${puzzleLines(puzzles)}\n\n${PLAY_LINE}\n${disclaimer(games)}`;
 }
 
 /** "Saturday, Dec 19" for a 'YYYY-MM-DD' date. */
@@ -46,9 +48,42 @@ export function formatDay(date) {
   });
 }
 
-/** The daily post. date: 'YYYY-MM-DD' on the server's clock. puzzles: [{ game, puzzleNumber }] for that date. */
-export function dailyPostMessage(date, puzzles) {
-  return gamesMessage(puzzles, `**${formatDay(date)}**: today's puzzles`);
+// The most players the daily recap lists per game; the rest are counted ("…and 3 more").
+const RECAP_PLAYERS = 5;
+
+/** The user IDs the recap names, so the caller can look up only those. recap: from getDueDailyPosts. */
+export function recapUserIds(recap) {
+  return [...new Set(recap.flatMap(({ results }) => results.slice(0, RECAP_PLAYERS).map((r) => r.userId)))];
+}
+
+/** "Yesterday in this server": each game's results, best first, then the games nobody played. */
+export function formatRecap(recap, names) {
+  const played = recap.filter(({ results }) => results.length);
+  if (!played.length) return "**Yesterday in this server**\nNobody here recorded yesterday's puzzles.";
+
+  const sections = played.map(({ game, puzzleNumber, results }) => {
+    const lines = results
+      .slice(0, RECAP_PLAYERS)
+      .map((result) => `${names.get(result.userId) ?? `<@${result.userId}>`}: ${game.formatScore(result)}`);
+    if (results.length > RECAP_PLAYERS) lines.push(`…and ${results.length - RECAP_PLAYERS} more`);
+    return `**${formatPuzzle(game, puzzleNumber)}**\n${lines.join('\n')}`;
+  });
+  const unplayed = recap.filter(({ results }) => !results.length).map(({ game }) => game.name);
+  if (unplayed.length) sections.push(`Nobody played ${orList(unplayed)}.`);
+  return `**Yesterday in this server**\n${sections.join('\n')}`;
+}
+
+/**
+ * The daily post: today's puzzles, then yesterday's recap. date: 'YYYY-MM-DD' on the server's clock.
+ * puzzles, recap: from getDueDailyPosts. names: Map of userId -> display name (missing ones become mentions).
+ */
+export function dailyPostMessage(date, puzzles, recap, names = new Map()) {
+  const games = puzzles.map(({ game }) => game);
+  return [
+    `**${formatDay(date)}**: today's puzzles\n${puzzleLines(puzzles)}`,
+    formatRecap(recap, names),
+    `${PLAY_LINE}\n${disclaimer(games)}`,
+  ].join('\n\n');
 }
 
 /** Reply text for /help. commands: [{ name, description }] */

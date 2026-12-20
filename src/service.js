@@ -98,20 +98,36 @@ export function turnOffDailyPost(guildId) {
   disableDailyPost(guildId);
 }
 
-// What a daily post shows: the server's date and each game's puzzle for that date.
-function dailyPostContent(timezone, now) {
-  return { date: localDate(now, timezone), puzzles: todaysPuzzles(localDay(now, timezone)) };
+/**
+ * What a server's daily post shows:
+ *   date: 'YYYY-MM-DD' on the server's clock
+ *   puzzles: [{ game, puzzleNumber }] for that date
+ *   recap: [{ game, puzzleNumber, results }] for the day before, one entry per game; results are this server's
+ *     players' results ({ userId, solved, score, details }), best first by leaderboard points
+ */
+function dailyPostContent(guildId, timezone, now) {
+  const puzzles = todaysPuzzles(localDay(now, timezone));
+  const recap = puzzles.map(({ game, puzzleNumber }) => {
+    const yesterday = puzzleNumber - 1;
+    const results = getGuildResults(guildId, game.id, yesterday, yesterday);
+    return { game, puzzleNumber: yesterday, results: results.sort((a, b) => game.points(b) - game.points(a)) };
+  });
+  return { date: localDate(now, timezone), puzzles, recap };
 }
 
 /**
- * The daily posts to send now: [{ guildId, channelId, date, puzzles }]. date is 'YYYY-MM-DD' on the server's
- * clock; puzzles is [{ game, puzzleNumber }] for that date. Call markDailyPosted for each one.
+ * The daily posts to send now: [{ guildId, channelId, date, puzzles, recap }], as dailyPostContent describes.
+ * Call markDailyPosted for each one.
  * force: post for every server with the daily post on, whatever the hour or whether it already posted today.
  */
 export function getDueDailyPosts(now = new Date(), { force = false } = {}) {
   return getDailyPostGuilds()
     .filter((settings) => isDailyPostDue(settings, now, { force }))
-    .map(({ guildId, dailyChannelId, timezone }) => ({ guildId, channelId: dailyChannelId, ...dailyPostContent(timezone, now) }));
+    .map(({ guildId, dailyChannelId, timezone }) => ({
+      guildId,
+      channelId: dailyChannelId,
+      ...dailyPostContent(guildId, timezone, now),
+    }));
 }
 
 /** Record that a server's daily post for `date` went out (or was attempted), so it isn't sent again that day. */
@@ -119,7 +135,7 @@ export function markDailyPosted(guildId, date) {
   setLastPostedDate(guildId, date);
 }
 
-/** What the server's daily post would show right now: { date, puzzles }. Doesn't count as posting. */
+/** What the server's daily post would show right now: { date, puzzles, recap }. Doesn't count as posting. */
 export function previewDailyPost(guildId, now = new Date()) {
-  return dailyPostContent(getSettings(guildId).timezone, now);
+  return dailyPostContent(guildId, getSettings(guildId).timezone, now);
 }

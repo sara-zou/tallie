@@ -1,6 +1,6 @@
 // Sends each server's daily post when it's due. Discord wiring only: the service decides who's due and what to show.
-import { playButtons } from './commands.js';
-import { dailyPostMessage } from './format.js';
+import { displayNames, playButtons } from './discordParts.js';
+import { dailyPostMessage, recapUserIds } from './format.js';
 import { getDueDailyPosts, markDailyPosted } from './service.js';
 
 const CHECK_EVERY_MS = 60 * 1000;
@@ -25,13 +25,14 @@ async function check(client, { force = false } = {}) {
     console.error('Daily post check failed:', error);
     return;
   }
-  for (const { guildId, channelId, date, puzzles } of due) {
+  for (const { guildId, channelId, date, puzzles, recap } of due) {
     // Marked before sending: a failure isn't retried every minute, and a slow send can't be sent twice.
     markDailyPosted(guildId, date);
     try {
       const channel = await client.channels.fetch(channelId);
+      const names = await displayNames(channel.guild, recapUserIds(recap)); // falls back to mentions on failure
       await channel.send({
-        content: dailyPostMessage(date, puzzles),
+        content: dailyPostMessage(date, puzzles, recap, names),
         components: playButtons(puzzles.map(({ game }) => game)),
         allowedMentions: { parse: [] },
       });

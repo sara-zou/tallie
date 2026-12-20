@@ -11,6 +11,7 @@ import {
   formatLeaderboard,
   formatWeek,
   formatPuzzle,
+  formatRecap,
   formatStats,
   gameNames,
   gamesMessage,
@@ -19,6 +20,7 @@ import {
   noLeaderboardMessage,
   noStatsMessage,
   playMessage,
+  recapUserIds,
   settingsMessage,
   submitMessage,
 } from '../src/format.js';
@@ -232,7 +234,7 @@ test('dailyPostSavedMessage warns when Tallie cannot post in the channel', () =>
     dailyPostSavedMessage(outcome),
     'Daily post is on: <#123> every day at 9:00 (9am), America/New_York time. First post: tomorrow.',
   );
-  assert.match(dailyPostSavedMessage(outcome, false), /\n⚠️ I can't send messages in <#123>\./);
+  assert.match(dailyPostSavedMessage(outcome, false), /\nI can't send messages in <#123>\./);
 });
 
 test('settings error and off messages', () => {
@@ -245,11 +247,51 @@ test('formatDay', () => {
   assert.equal(formatDay('2027-01-01'), 'Friday, Jan 1');
 });
 
-test('dailyPostMessage: dated title, then the same list as /games', () => {
-  const puzzles = [{ game: wordle, puzzleNumber: 2009 }];
+const won = (userId, score, details = {}) => ({ userId, solved: true, score, details });
+const recap = [
+  { game: wordle, puzzleNumber: 2008, results: [won('a', 3), won('b', 4, { hardMode: true }), { userId: 'z', solved: false, score: null, details: {} }] },
+  { game: connections, puzzleNumber: 1286, results: [won('b', 0, { groupsFound: 4 })] },
+  { game: krillion, puzzleNumber: 155, results: [] },
+];
+
+test('formatRecap: each game best first, then the games nobody played', () => {
   assert.equal(
-    dailyPostMessage('2026-12-19', puzzles),
-    "🗓️ **Saturday, Dec 19**: today's puzzles\nWordle #2,009\n\n" +
+    formatRecap(recap, names),
+    '**Yesterday in this server**\n' +
+      '**Wordle #2,008**\nAda: 3/6\nBo: 4/6 (hard mode)\nZed: X/6\n' +
+      '**Connections #1,286**\nBo: perfect, no mistakes\n' +
+      'Nobody played Krillion.',
+  );
+});
+
+test('formatRecap: names missing from the map become mentions', () => {
+  assert.match(formatRecap([{ game: wordle, puzzleNumber: 1, results: [won('42', 3)] }], new Map()), /<@42>: 3\/6/);
+});
+
+test('formatRecap lists 5 players per game and counts the rest', () => {
+  const results = ['1', '2', '3', '4', '5', '6', '7'].map((id) => won(id, 3));
+  const text = formatRecap([{ game: wordle, puzzleNumber: 1, results }], new Map());
+  assert.match(text, /<@5>: 3\/6\n…and 2 more$/);
+  assert.doesNotMatch(text, /<@6>/);
+  assert.deepEqual(recapUserIds([{ game: wordle, puzzleNumber: 1, results }]), ['1', '2', '3', '4', '5']);
+});
+
+test('recapUserIds: each shown player once, across games', () => {
+  assert.deepEqual(recapUserIds(recap), ['a', 'b', 'z']);
+});
+
+test('formatRecap when nobody played anything', () => {
+  const empty = recap.map((r) => ({ ...r, results: [] }));
+  assert.equal(formatRecap(empty, names), "**Yesterday in this server**\nNobody here recorded yesterday's puzzles.");
+});
+
+test('dailyPostMessage: dated title and puzzles, then the recap, then how to play', () => {
+  const puzzles = [{ game: wordle, puzzleNumber: 2009 }];
+  const wordleRecap = [{ game: wordle, puzzleNumber: 2008, results: [won('a', 3)] }];
+  assert.equal(
+    dailyPostMessage('2026-12-19', puzzles, wordleRecap, names),
+    "**Saturday, Dec 19**: today's puzzles\nWordle #2,009\n\n" +
+      '**Yesterday in this server**\n**Wordle #2,008**\nAda: 3/6\n\n' +
       'Play on the official sites below, then paste your result with /submit.\n' +
       '-# Tallie is not affiliated with The New York Times.',
   );

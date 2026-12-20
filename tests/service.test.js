@@ -254,3 +254,28 @@ test('previewDailyPost uses the server timezone and does not count as posting', 
   assert.equal(puzzles[0].puzzleNumber, 2008);
   assert.equal(getSettings('p1').lastPostedDate, null);
 });
+
+test('daily post recap: yesterday on the server clock, this server only, best first', () => {
+  // 03:00 UTC Dec 21 is 22:00 Dec 20 in New York: today there is Dec 20, so yesterday is Dec 19.
+  const now = at('2026-12-21T03:00:00Z');
+  const wordleYesterday = 2009; // Wordle on Dec 19
+  setDailyPost('r1', { channelId: 'c', hour: 9, timezone: 'America/New_York' }, at('2026-12-20T12:00:00Z'));
+  submitResult(wordleShare(wordleYesterday, 4), 'R1', 'r1');
+  submitResult(wordleShare(wordleYesterday, 2), 'R2', 'r1');
+  submitResult(wordleShare(wordleYesterday - 1, 3), 'R3', 'r1'); // the day before: not in the recap
+  submitResult(wordleShare(wordleYesterday, 3), 'R4', 'other'); // another server's player
+
+  const { puzzles, recap } = previewDailyPost('r1', now);
+  assert.equal(puzzles[0].puzzleNumber, 2010);
+  assert.deepEqual(recap.map(({ game }) => game.id), ['wordle', 'connections', 'krillion', 'poople']);
+  assert.equal(recap[0].puzzleNumber, wordleYesterday);
+  assert.deepEqual(recap[0].results.map((r) => [r.userId, r.score]), [['R2', 2], ['R1', 4]], 'best first');
+  assert.deepEqual(recap[1].results, [], 'nobody played Connections');
+});
+
+test('getDueDailyPosts includes the recap', () => {
+  setDailyPost('r2', { channelId: 'c', hour: 9 }, at('2026-12-20T00:00:00Z'));
+  const [post] = getDueDailyPosts(at('2026-12-20T09:00:00Z')).filter((p) => p.guildId === 'r2');
+  assert.equal(post.recap.length, 4);
+  assert.equal(post.recap[0].puzzleNumber, post.puzzles[0].puzzleNumber - 1);
+});
